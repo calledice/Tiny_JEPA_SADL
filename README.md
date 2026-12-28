@@ -582,6 +582,69 @@ Tests: `tests/test_pred_target.py` (5 tests),
 `tests/test_pred_target_screen.py` (35 tests), plus existing
 SADL/model/planning/planner-scoring suites.
 
+### Action-bias residual screen (seeds 124–126; screening **`NO_GO`**, NOT formal results)
+
+Commit `d77d664` added opt-in `action_bias=True` for the residual predictor:
+`delta(z, a) = MLP(z, a) + E[a]`, with a zero-initialized `(n_actions,
+latent_dim) = (5, 32)` table `E` (`ActionBiasResidualMLP`). The default
+`action_bias=False` path is bitwise unchanged (golden hashes tested); only
+`action_bias=True` adds `pred.action_bias` (+160 parameters: 219,461 → 219,621,
++0.0729%) and serializes `"action_bias": true` in the checkpoint config.
+
+Pre-registered protocol (`experiments/action_bias_screen/protocol.md`, sha256
+`1f79a92b7795afd187c01e363962fff541f09f3e1e858f7be7d30a8953db906d`) and
+script (`examples/action_bias_screen.py`, sha256
+`bcc9f3a195d280d9c76b49d335d00f90e15fd2138aef64c361372fd67f292e65`) were
+committed before running seeds 124–126 (commits `8eb5acb`, `615c869`). Raw
+results: `experiments/action_bias_screen/screening.json` (sha256
+`c164b25a9f214574a679b12be24decb477a1982fcdf017e95c1941cb27befcd6`,
+`screening_only: true`, `formal_results: false`) and `screening.log`; report:
+`experiments/action_bias_screen/report.md`.
+
+Result: **`NO_GO` (`predictor_gate_failed`)** — G0 passes (6/6 models, 6/6
+value heads, no errors/NaN/timeout, wall `80.7446 s ≤ 900 s`, strict
+value-only permission 6/6, 48/48 frozen hashes unchanged, protocol/script
+sha256 recorded), G_pred fails (10/20 sub-criteria), and G_plan was not
+evaluated because planning is skipped after a G_pred failure. No formal seeds
+0–9 were run and no structure/threshold/hyper-parameter/arm was tuned.
+
+Paired seeds 124/125/126, A `action_bias=False` vs B `action_bias=True`
+(mean ± sample std, directions in metric names):
+
+| metric | A `no_action_bias` | B `action_bias` |
+|---|---:|---:|
+| `pred_norm_mse_h1 ↓` | `1.0260 ± 0.0184` | `1.0228 ± 0.0256` (2/3 lower, mean diff `0.0032 < 0.05`: fail) |
+| `pred_norm_mse_h4 ↓` | `0.8941 ± 0.0340` | `0.8999 ± 0.0316` (1/3 lower, mean diff `-0.0059`: fail) |
+| `action_swap_gap_h1 ↑` | `0.00430 ± 0.00189` | `0.00575 ± 0.00309` (3/3 higher but floor `0.02`: fail) |
+| `action_swap_gap_h4 ↑` | `-0.00040 ± 0.01675` | `-0.00310 ± 0.01376` (1/3 higher: fail) |
+| `value_rollout_corr_h1 ↑` | `0.3942 ± 0.0333` | `0.3461 ± 0.0427` (0/3 higher, floor `0.45`: fail) |
+| `value_rollout_corr_h4 ↑` | `0.0992 ± 0.0194` | `0.0630 ± 0.1031` (1/3 higher, floor `0.20`: fail) |
+| `online_z_effective_rank ↑` | `1.777 ± 0.473` | `1.853 ± 0.599` (floors/retention pass) |
+| `online_z_centered_energy_fraction ↑` | `0.6271 ± 0.0734` | `0.6328 ± 0.0784` (floors/retention pass) |
+| `online_z_rms` ↔ (scale reference) | `1.572 ± 0.183` | `1.552 ± 0.199` (retention pass) |
+
+All geometry floors and retention checks pass (no collapse). In B, the added
+table `E` is trained at every seed (5/5 rows non-zero, `total_l2 ↓ =
+0.4562 / 0.4454 / 0.4365`, `max_abs ↓ = 0.0804 / 0.0914 / 0.0872`), yet it
+does not convert into consistent h1/h4 prediction, action-conditioning or
+value-on-rollout gains. Planning results are absent by protocol
+(`planning_failure_counts.skipped_gate_failed = 6`, `G_plan_evaluated =
+false`); no `pellets_per_episode ↑` or `mean_distance_px ↓` was measured for
+seeds 124–126. Per the pre-declared failure branch, stop tuning this structure
+and do not expand to formal seeds 0–9.
+
+Reproduce screening (deterministic; pure numpy; ~81 s):
+
+```bash
+/c/ProgramData/miniforge3/python examples/action_bias_screen.py \
+  --out experiments/action_bias_screen/screening.json \
+  2>&1 | tee experiments/action_bias_screen/screening.log
+```
+
+Tests: `tests/test_action_bias.py` (6 tests),
+`tests/test_action_bias_screen.py` (36 tests), plus existing
+SADL/model/planning/planner-scoring/predictor-target suites.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
