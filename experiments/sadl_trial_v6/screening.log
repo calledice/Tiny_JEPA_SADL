@@ -1,0 +1,133 @@
+collecting training data: 64 x 32 (seed 12345)
+=== arm rollout: {'pred_residual': True, 'rollout_steps': 4} ===
+  [rollout] seed 112: train=12.5s value=0.6s diag=0.0s plan=2.1s pred_norm=1.0523 pellets=0.292 actfrac=0.0050 actvar=0.0057 v_imag=0.311 pred_erank=2.46
+  [rollout] seed 113: train=12.3s value=0.5s diag=0.0s plan=2.1s pred_norm=0.9834 pellets=0.417 actfrac=0.0012 actvar=0.0016 v_imag=0.404 pred_erank=1.33
+  [rollout] seed 114: train=12.4s value=0.6s diag=0.0s plan=2.1s pred_norm=1.0273 pellets=0.375 actfrac=0.0071 actvar=0.0043 v_imag=0.394 pred_erank=1.26
+=== arm rollout_action_aux_encoder_transition_stop_gt_z_t: {'pred_residual': True, 'rollout_steps': 4, 'action_aux': True, 'action_aux_weight': 0.1, 'action_aux_site': 'encoder_transition', 'action_aux_stop_grad_z_t': True} ===
+  [rollout_action_aux_encoder_transition_stop_gt_z_t] seed 112: train=13.7s value=0.6s diag=0.1s plan=2.0s pred_norm=1.0205 pellets=0.458 actfrac=0.0054 actvar=0.0044 v_imag=0.337 pred_erank=2.40 head_acc=0.383 head_loss=1.446
+  [rollout_action_aux_encoder_transition_stop_gt_z_t] seed 113: train=13.4s value=0.6s diag=0.0s plan=2.0s pred_norm=0.9648 pellets=0.542 actfrac=0.0010 actvar=0.0015 v_imag=0.394 pred_erank=1.25 head_acc=0.453 head_loss=1.413
+  [rollout_action_aux_encoder_transition_stop_gt_z_t] seed 114: train=13.3s value=0.6s diag=0.1s plan=2.0s pred_norm=1.0073 pellets=0.167 actfrac=0.0103 actvar=0.0044 v_imag=0.437 pred_erank=1.23 head_acc=0.398 head_loss=1.450
+=== arm rollout_action_aux_encoder_transition_stop_gt_z_t_sadl_residual: {'pred_residual': True, 'rollout_steps': 4, 'action_aux': True, 'action_aux_weight': 0.1, 'action_aux_site': 'encoder_transition', 'action_aux_stop_grad_z_t': True, 'pred_sigreg_weight': 0.03, 'pred_sadl_weight': 0.01, 'pred_sadl_site': 'residual'} ===
+  [rollout_action_aux_encoder_transition_stop_gt_z_t_sadl_residual] seed 112: train=22.7s value=0.5s diag=0.0s plan=2.1s pred_norm=1.0497 pellets=0.458 actfrac=0.0040 actvar=0.0058 v_imag=0.271 pred_erank=2.15 head_acc=0.375 head_loss=1.438
+  [rollout_action_aux_encoder_transition_stop_gt_z_t_sadl_residual] seed 113: train=22.1s value=0.5s diag=0.1s plan=2.0s pred_norm=0.9808 pellets=0.208 actfrac=0.0013 actvar=0.0023 v_imag=0.440 pred_erank=1.37 head_acc=0.469 head_loss=1.407
+  [rollout_action_aux_encoder_transition_stop_gt_z_t_sadl_residual] seed 114: train=22.7s value=0.5s diag=0.1s plan=2.0s pred_norm=1.0089 pellets=0.458 actfrac=0.0101 actvar=0.0058 v_imag=0.413 pred_erank=1.36 head_acc=0.422 head_loss=1.442
+wrote experiments/sadl_trial_v6/screening.json
+
+=== screening summary (mean +/- std over seeds 112-114) ===
+[rollout]
+  pred_mse_1step                               0.2814 +/- 0.0822
+  copy_latent_mse_1step                        0.2773 +/- 0.0874
+  pred_norm_mse                                1.0210 +/- 0.0349
+  latent_value_cem_pellets_per_episode         0.3611 +/- 0.0636
+  action_explained_latent_variance_fraction    0.0044 +/- 0.0030
+  predictor_action_to_state_variance_ratio     0.0039 +/- 0.0021
+  value_real_corr                              0.5276 +/- 0.0507
+  value_imag1_corr                             0.3694 +/- 0.0510
+  z_effective_rank                             1.5598 +/- 0.5578
+  pred_z_effective_rank                        1.6851 +/- 0.6754
+  pred_h_effective_rank                        2.6545 +/- 1.5249
+  residual_delta_effective_rank                3.3373 +/- 1.5706
+[rollout_action_aux_encoder_transition_stop_gt_z_t]
+  pred_mse_1step                               0.2886 +/- 0.0685
+  copy_latent_mse_1step                        0.2906 +/- 0.0758
+  pred_norm_mse                                0.9975 +/- 0.0291
+  latent_value_cem_pellets_per_episode         0.3889 +/- 0.1969
+  action_explained_latent_variance_fraction    0.0056 +/- 0.0047
+  predictor_action_to_state_variance_ratio     0.0034 +/- 0.0017
+  value_real_corr                              0.5340 +/- 0.0856
+  value_imag1_corr                             0.3894 +/- 0.0504
+  z_effective_rank                             1.5387 +/- 0.6007
+  pred_z_effective_rank                        1.6255 +/- 0.6665
+  pred_h_effective_rank                        2.4589 +/- 1.0329
+  residual_delta_effective_rank                3.3858 +/- 1.7874
+[rollout_action_aux_encoder_transition_stop_gt_z_t_sadl_residual]
+  pred_mse_1step                               0.2473 +/- 0.0481
+  copy_latent_mse_1step                        0.2453 +/- 0.0553
+  pred_norm_mse                                1.0131 +/- 0.0346
+  latent_value_cem_pellets_per_episode         0.3750 +/- 0.1443
+  action_explained_latent_variance_fraction    0.0051 +/- 0.0045
+  predictor_action_to_state_variance_ratio     0.0046 +/- 0.0020
+  value_real_corr                              0.5394 +/- 0.0344
+  value_imag1_corr                             0.3748 +/- 0.0909
+  z_effective_rank                             1.5250 +/- 0.3744
+  pred_z_effective_rank                        1.6262 +/- 0.4564
+  pred_h_effective_rank                        6.7416 +/- 1.9345
+  residual_delta_effective_rank                4.1143 +/- 1.3099
+budget: {"max_seconds": 900.0, "exceeded": false, "completed_runs": 9, "planned_runs": 9, "completion_rate": 1.0, "failure_counts": {"none": 9, "training_error": 0, "evaluation_error": 0, "budget_exceeded": 0}, "complete": true, "wall_seconds": 168.97196006774902}
+integrity: {"historical_hashes": {"experiments/sadl_compare/results.json": {"expected": "342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d", "actual": "342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d", "unchanged": true}, "experiments/latent_planning/results.json": {"expected": "915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1", "actual": "915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1", "unchanged": true}, "experiments/sadl_trial/results.json": {"expected": "fc167d39781b9311afc690874389dad7093b39179948588f9dbdb581eb8e0750", "actual": "fc167d39781b9311afc690874389dad7093b39179948588f9dbdb581eb8e0750", "unchanged": true}, "experiments/sadl_trial_v2/results.json": {"expected": "b0b1a20e28eb9baf2311cd2fa32538cfb966fb7d88d90bd9e80f305364cbcb05", "actual": "b0b1a20e28eb9baf2311cd2fa32538cfb966fb7d88d90bd9e80f305364cbcb05", "unchanged": true}, "experiments/sadl_trial_v3/screening.json": {"expected": "f3f28a6acf0325081cda0b6845b126e9fe8b08aa4d33d011e1a216930f905d79", "actual": "f3f28a6acf0325081cda0b6845b126e9fe8b08aa4d33d011e1a216930f905d79", "unchanged": true}, "experiments/sadl_trial_v3/screening_protocol.md": {"expected": "047a057f101ce496d18f3e6e4b8ab72adf2b4f2d031519241515c423c835ed0d", "actual": "047a057f101ce496d18f3e6e4b8ab72adf2b4f2d031519241515c423c835ed0d", "unchanged": true}, "experiments/sadl_trial_v3/screening.log": {"expected": "dd28e111bcaa68c50512c3b9557cd7147863936581cb3a24a9a63a3204928fbf", "actual": "dd28e111bcaa68c50512c3b9557cd7147863936581cb3a24a9a63a3204928fbf", "unchanged": true}, "experiments/sadl_trial_v3/report.md": {"expected": "c3d15273d813d327c19907acc76dd074b964e7d6836a541e6797a38d6a90fe02", "actual": "c3d15273d813d327c19907acc76dd074b964e7d6836a541e6797a38d6a90fe02", "unchanged": true}, "experiments/sadl_trial_v4/screening.json": {"expected": "c82666b603da06d6e38b23092f8c91a3f0f45fc6458dff363396464ca84a619e", "actual": "c82666b603da06d6e38b23092f8c91a3f0f45fc6458dff363396464ca84a619e", "unchanged": true}, "experiments/sadl_trial_v4/screening_protocol.md": {"expected": "255b77127a9d95ef98fd9f19906a7c23daf1d12a3f038c22921a0c58b383a768", "actual": "255b77127a9d95ef98fd9f19906a7c23daf1d12a3f038c22921a0c58b383a768", "unchanged": true}, "experiments/sadl_trial_v4/screening.log": {"expected": "8a69ab80a89e8e4f330acfad0dadabe46c51d2917c330c6ffcdcde2ecf021859", "actual": "8a69ab80a89e8e4f330acfad0dadabe46c51d2917c330c6ffcdcde2ecf021859", "unchanged": true}, "experiments/sadl_trial_v4/report.md": {"expected": "483133754a15e22d6d31c9c7da8b89bc784766b65cfe514f70608eb9a5158437", "actual": "483133754a15e22d6d31c9c7da8b89bc784766b65cfe514f70608eb9a5158437", "unchanged": true}, "examples/sadl_v4_screen.py": {"expected": "ef5a7189491b3ddfd619abff2eae494f675963dbfb3ad6aa0133b33b0dd55b20", "actual": "ef5a7189491b3ddfd619abff2eae494f675963dbfb3ad6aa0133b33b0dd55b20", "unchanged": true}, "experiments/sadl_trial_v5/screening.json": {"expected": "84ee3d7e04bc6bc02534d4d1629bda442190dc3f6129ad566c956197bd2f27f4", "actual": "84ee3d7e04bc6bc02534d4d1629bda442190dc3f6129ad566c956197bd2f27f4", "unchanged": true}, "experiments/sadl_trial_v5/screening_protocol.md": {"expected": "ae1acf9da9c7c72063a69609dca5e6ea4f73ef514225bad6276061419569a7e6", "actual": "ae1acf9da9c7c72063a69609dca5e6ea4f73ef514225bad6276061419569a7e6", "unchanged": true}, "experiments/sadl_trial_v5/screening.log": {"expected": "56636d9480ec8fdbadc2008b986c727d71e7c447d955bb4f67042e8b66ac0120", "actual": "56636d9480ec8fdbadc2008b986c727d71e7c447d955bb4f67042e8b66ac0120", "unchanged": true}, "experiments/sadl_trial_v5/report.md": {"expected": "094a1a74634e01f2ac9097bfb8542cb4d1f075f309cacd8ad8f57df6a67df8b8", "actual": "094a1a74634e01f2ac9097bfb8542cb4d1f075f309cacd8ad8f57df6a67df8b8", "unchanged": true}, "examples/sadl_v5_screen.py": {"expected": "941fc77cb1dc293b881b998af23efbb7baac8a10822d2dbc29cb2b63d1bc3387", "actual": "941fc77cb1dc293b881b998af23efbb7baac8a10822d2dbc29cb2b63d1bc3387", "unchanged": true}}}
+decision: {
+ "verdict": "NO_GO",
+ "status": "complete",
+ "G0_completion_and_integrity": true,
+ "G_aux_action_signal": false,
+ "G1_sadl_incremental": false,
+ "G1_route_P_prediction": false,
+ "G1_route_Q_planning": false,
+ "G2_pipeline_and_control_guards": true,
+ "G2_candidate_vs_rollout_non_inferior": true,
+ "G2_action_aux_control_vs_rollout_non_inferior": true,
+ "paired_3_seed": {
+  "seeds": [
+   112,
+   113,
+   114
+  ],
+  "imp_action_B_vs_A_seedwise": [
+   0.00042505535669201677,
+   -0.00018549107878595983,
+   0.0032638878131838744
+  ],
+  "imp_pred_C_vs_B_seedwise": [
+   -0.02915119025034474,
+   -0.016012911122673,
+   -0.0016850389266687138
+  ],
+  "imp_plan_C_vs_B_seedwise": [
+   0.0,
+   -0.33333333333333326,
+   0.29166666666666663
+  ],
+  "imp_pred_C_vs_A_seedwise": [
+   0.0026459969531398286,
+   0.002543342506142854,
+   0.018314519789146555
+  ],
+  "imp_plan_C_vs_A_seedwise": [
+   0.16666666666666663,
+   -0.20833333333333334,
+   0.08333333333333331
+  ],
+  "imp_pred_B_vs_A_seedwise": [
+   0.03179718720348457,
+   0.018556253628815855,
+   0.01999955871581527
+  ],
+  "imp_plan_B_vs_A_seedwise": [
+   0.16666666666666663,
+   0.12499999999999994,
+   -0.20833333333333334
+  ],
+  "mean_action_frac_B_vs_A": 0.0011678173636966438,
+  "mean_action_frac_B": 0.005583025805231919,
+  "mean_action_frac_A": 0.004415208441535275,
+  "mean_pred_C_vs_B": -0.015616380099895485,
+  "mean_plan_C_vs_B": -0.013888888888888876,
+  "mean_pred_C_vs_A": 0.007834619749476412,
+  "mean_plan_C_vs_A": 0.013888888888888867,
+  "mean_pred_B_vs_A": 0.023450999849371896,
+  "mean_plan_B_vs_A": 0.027777777777777745,
+  "candidate_mean_pellets_per_episode": 0.375,
+  "validity_floor": 0.75
+ },
+ "thresholds": {
+  "tol_pred": 0.02,
+  "tol_plan": 0.05,
+  "route_pred_delta_min": 0.02,
+  "route_plan_delta_min": 0.1,
+  "planning_validity_floor": 0.75,
+  "action_frac_delta_min": 0.01,
+  "action_frac_mean_min": 0.01,
+  "strict_eps": 1e-12
+ },
+ "basis": "pre-declared go criteria not met: G_aux action signal raised, G1 SADL incremental (Gate B precursor); do not run formal seeds"
+}

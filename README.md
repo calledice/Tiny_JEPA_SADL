@@ -344,6 +344,20 @@ to 0.4861 (2/3 strictly up, 1/3 flat; still below the 0.75 floor), so neither
 route gate nor the candidate-vs-rollout non-inferiority gate passes. No
 formal seeds 0–9 were run for v5.
 
+Pre-declared 3-seed screening (`experiments/sadl_trial_v6/`, seeds 112–114)
+compared `rollout`, `rollout_action_aux_encoder_transition_stop_gt_z_t`, and
+`rollout_action_aux_encoder_transition_stop_gt_z_t_sadl_residual`. Result:
+**`NO_GO`** — the `z_t`-side stop-grad removes the v5 prediction regression
+(`rollout_action_aux_encoder_transition_stop_gt_z_t` beats `rollout` on
+`pred_norm_mse ↓`, 1.0210 → 0.9975, 3/3 seeds, Δ +0.0235; `pellets/episode ↑`
+0.3611 → 0.3889; both G2 guards pass), but `action_explained_latent_variance_fraction ↑`
+only moves 0.44% → 0.56% (2/3 seeds up, head accuracy 38%–45%) so G_aux fails,
+and SADL@residual on top worsens `pred_norm_mse ↓` on 3/3 seeds (0.9975 →
+1.0131, Δ −0.0156) with `pellets/episode ↑` 0.3889 → 0.3750 (G1-P/Q fail).
+No formal seeds 0–9 were run for v6; the v6 report gives the v1–v6 failure
+mechanism judgment and the next-direction minimal proposal (action-swap
+counterfactual predictor loss).
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
