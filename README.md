@@ -322,7 +322,13 @@ once per step and is not applied to unrolled rollout `H_pred` steps.
 existing paths bitwise identical and the `"h_pred"` path is bitwise
 unchanged from v4 (golden parameter hashes in `tests/test_sadl_v2.py`).
 The head adds no model parameters or checkpoint keys and is unused at
-evaluation/planning time.
+evaluation/planning time. `action_aux_stop_grad_z_t=True` (opt-in, v6,
+requires the `"encoder_transition"` site) keeps `[z_t, z_{t+1}]` as the head
+input but detaches the `z_t` half: action-auxiliary gradients then enter the
+online encoder only through `z_{t+1}` (frame `t+1`). The default
+`action_aux_stop_grad_z_t=False` keeps the v5 both-sides path and every
+earlier path bitwise unchanged (golden parameter hashes in
+`tests/test_sadl_v2.py`).
 
 Pre-declared 3-seed screening (`experiments/sadl_trial_v5/`, seeds 109–111)
 compared `rollout`, `rollout_action_aux_encoder_transition`, and

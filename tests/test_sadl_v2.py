@@ -1022,3 +1022,232 @@ def test_action_aux_encoder_transition_train_on_data_smoke():
         action_aux_site="encoder_transition", history=hist2)
     assert all(np.isfinite(v) for h in hist2 for v in h.values())
     assert "action_aux" in hist2[-1] and "pred_sadl" not in hist2[-1]
+
+
+# ---------------------------------------------------------------------------
+# action_aux site "encoder_transition" with z_t-side stop-grad (v6 opt-in)
+# ---------------------------------------------------------------------------
+
+def test_action_aux_stop_grad_z_t_validation_and_transition_loss():
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3)
+    with pytest.raises(ValueError):
+        _Trainer(model, action_aux=True, action_aux_site="h_pred",
+                 action_aux_stop_grad_z_t=True)
+    # Default is off for both existing sites.
+    assert _Trainer(model).action_aux_stop_grad_z_t is False
+    assert _Trainer(
+        model, action_aux=True,
+        action_aux_site="encoder_transition").action_aux_stop_grad_z_t is False
+    # Inert when action_aux is off (no head created).
+    off = _Trainer(model, action_aux=False,
+                   action_aux_site="encoder_transition",
+                   action_aux_stop_grad_z_t=True)
+    assert off.action_head is None
+    assert not off.action_aux_encoder
+
+    tr_full = _Trainer(model, action_aux=True, action_aux_weight=0.3,
+                       action_aux_site="encoder_transition")
+    tr_stop = _Trainer(model, action_aux=True, action_aux_weight=0.3,
+                       action_aux_site="encoder_transition",
+                       action_aux_stop_grad_z_t=True)
+    assert tr_full.action_head.W.shape == (2 * model.latent_dim, 5)
+    assert tr_stop.action_aux_encoder and tr_stop.action_aux_stop_grad_z_t
+    # Same fixed init seed 0 -> identical head weights.
+    np.testing.assert_array_equal(tr_full.action_head.W, tr_stop.action_head.W)
+    rng = np.random.default_rng(5)
+    z_t = rng.normal(size=(4, 6)).astype(np.float32)
+    z_n = rng.normal(size=(4, 6)).astype(np.float32)
+    targets = rng.integers(0, 5, size=4)
+    loss_f, g_zt, g_zn, acc_f = tr_full._action_aux_transition_loss(
+        z_t, z_n, targets, scale=0.5)
+    loss_s, g_zt_s, g_zn_s, acc_s = tr_stop._action_aux_transition_loss(
+        z_t, z_n, targets, scale=0.5,
+        stop_grad_z_t=tr_stop.action_aux_stop_grad_z_t)
+    # z_t side detached: no gradient returned for it; z_{t+1} side and head
+    # parameter gradients are exactly the same as without stop-grad.
+    assert g_zt_s is None
+    assert np.linalg.norm(g_zt) > 0.0 and np.linalg.norm(g_zn) > 0.0
+    assert loss_s == pytest.approx(loss_f, rel=1e-6, abs=1e-7)
+    assert acc_s == acc_f
+    np.testing.assert_array_equal(g_zn_s, g_zn)
+    np.testing.assert_array_equal(tr_stop.action_head.gW, tr_full.action_head.gW)
+    np.testing.assert_array_equal(tr_stop.action_head.gb, tr_full.action_head.gb)
+
+
+def test_action_aux_encoder_transition_stop_grad_z_t_full_step_grads(
+        monkeypatch):
+    model = _small_encoder_model()
+    kw = dict(
+        action_aux=True, action_aux_weight=0.2,
+        action_aux_site="encoder_transition",
+        sigreg_weight=0.03, sadl_weight=0.01,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", rollout_steps=2, rollout_weight=0.5)
+    trainer = _Trainer(model, action_aux_stop_grad_z_t=True, **kw)
+    trainer_full = _Trainer(_small_encoder_model(),
+                            action_aux_stop_grad_z_t=False, **kw)
+    enc = model.nets["enc"]
+    enc_full = trainer_full.model.nets["enc"]
+    for l, lf in zip(enc.layers, enc_full.layers):
+        np.testing.assert_array_equal(l.W, lf.W)
+        np.testing.assert_array_equal(l.b, lf.b)
+    rng = np.random.default_rng(21)
+    B = 4
+    ft = rng.random((B, 32, 32), dtype=np.float32)
+    fn = rng.random((B, 32, 32), dtype=np.float32)
+    fa = rng.integers(0, 5, size=B)
+    seq = (rng.integers(0, 5, size=(B, 2)),
+           rng.random((B, 2, 32, 32), dtype=np.float32))
+    shaped = rng.random(B).astype(np.float32)
+    rft = rng.random((B, 32, 32), dtype=np.float32)
+    rfa = rng.integers(0, 5, size=B)
+    rshaped = rng.random(B).astype(np.float32)
+    pxy = np.zeros((B, 2), np.float32)
+    axy = np.zeros((B, 2), np.float32)
+
+    class _NoopOpt:
+        def __init__(self, params):
+            self.params = params
+
+        def step(self):
+            pass
+
+    for tr in (trainer, trainer_full):
+        tr.ema = 1.0
+        tr.opt = _NoopOpt(tr.opt.params)
+    monkeypatch.setattr("tiny_jepa.train._clip_global_norm",
+                        lambda grads, max_norm: None)
+
+    def zero_grads(net):
+        for l in net.layers:
+            l.gW[:] = 0.0
+            l.gb[:] = 0.0
+
+    def step_loss(tr, net):
+        zero_grads(net)
+        return tr.step(ft, fa, fn, shaped, rft, rfa, rshaped, pxy, axy,
+                       seq=seq)
+
+    stats = step_loss(trainer, enc)
+    assert np.isfinite(stats["loss"]) and stats["action_aux"] > 0.0
+    ana_W = [l.gW.copy() for l in enc.layers]
+    ana_b = [l.gb.copy() for l in enc.layers]
+    stats_full = step_loss(trainer_full, enc_full)
+    full_W = [l.gW.copy() for l in enc_full.layers]
+    full_b = [l.gb.copy() for l in enc_full.layers]
+    assert stats_full["loss"] == pytest.approx(stats["loss"], rel=1e-6,
+                                                abs=1e-6)
+
+    # Difference between the stop-grad and full gradient is exactly the
+    # z_t-side auxiliary gradient through the online encoder on ft (which is
+    # non-zero in the full path), so the stop-grad path adds nothing there.
+    h, z_t0 = enc.forward_with_hidden(to_patches(ft))
+    z_n0 = enc.forward(to_patches(fn)).copy()
+    _, g_zt, g_zn, _ = trainer._action_aux_transition_loss(
+        z_t0, z_n0, fa, scale=1.0, stop_grad_z_t=False)
+    assert np.linalg.norm(g_zt) > 0.0 and np.linalg.norm(g_zn) > 0.0
+    enc.forward(to_patches(ft))
+    enc.backward(g_zt)
+    side_t = [(l.gW.copy(), l.gb.copy()) for l in enc.layers]
+    assert any(np.abs(gw).max() > 0.0 for gw, _ in side_t)
+    for (w_s, b_s), (w_f, b_f), (w_t, b_t) in zip(
+            zip(ana_W, ana_b), zip(full_W, full_b), side_t):
+        np.testing.assert_allclose(w_f - w_s, w_t, rtol=1e-4, atol=1e-6)
+        np.testing.assert_allclose(b_f - b_s, b_t, rtol=1e-4, atol=1e-6)
+
+    # Finite differences of the stop-grad objective: all loss terms except
+    # the action term use the live weights; the action term uses the
+    # detached baseline z_t0 with live z_{t+1} = enc_W(fn).
+    w_aux = trainer.action_aux_weight
+    head = trainer.action_head
+
+    def stop_loss():
+        st = step_loss(trainer, enc)
+        z_n = enc.forward(to_patches(fn))
+        ce_det = _cross_entropy_loss_and_grad(
+            head.forward(np.concatenate([z_t0, z_n], axis=1)), fa)[0]
+        return st["loss"] - w_aux * st["action_aux"] + w_aux * ce_det
+
+    eps = 1e-3
+    for li, i, j in ((0, 0, 0), (0, 2, 5), (1, 0, 0), (1, 2, 3)):
+        W = enc.layers[li].W
+        orig = W[i, j]
+        W[i, j] = orig + eps
+        lp = stop_loss()
+        W[i, j] = orig - eps
+        lm = stop_loss()
+        W[i, j] = orig
+        num = (lp - lm) / (2 * eps)
+        assert abs(ana_W[li][i, j] - num) <= 3e-2 * abs(num) + 3e-3
+    for li, j in ((0, 0), (0, 5), (1, 0), (1, 3)):
+        b = enc.layers[li].b
+        orig = b[j]
+        b[j] = orig + eps
+        lp = stop_loss()
+        b[j] = orig - eps
+        lm = stop_loss()
+        b[j] = orig
+        num = (lp - lm) / (2 * eps)
+        assert abs(ana_b[li][j] - num) <= 3e-2 * abs(num) + 3e-3
+
+
+def test_action_aux_stop_grad_z_t_golden_and_off_paths_unchanged():
+    rng = np.random.default_rng(123)
+    frames = rng.random((10, 7, 32, 32), dtype=np.float32)
+    actions = rng.integers(0, 5, size=(10, 6))
+    shaped = np.zeros((10, 6), dtype=np.float32)
+    shaped[:, 0] = 1.0
+    zeros = np.zeros((10, 7, 2), dtype=np.float32)
+    common = dict(pellet_xy=zeros, agent_xy=zeros, steps=6, batch=16,
+                  seed=0, log_every=0)
+    # Golden hashes captured at HEAD 28c0208 (v5), before the stop-grad flag
+    # existed: the v5 encoder_transition paths stay bitwise identical when
+    # the flag is omitted or False.
+    h_v5 = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition", **common))
+    assert h_v5 == (
+        "bef0b9a0d177c22174ba4ec85bcd733c55b97f56491d2814e7fe5f80f2b2df8b")
+    h_v5_sadl = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition", **common))
+    assert h_v5_sadl == (
+        "72f852c722af59d59a69511fb2efc0724ef19b2336bf94a5b3b795e28f1225f6")
+    h_explicit_false = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition",
+        action_aux_stop_grad_z_t=False, **common))
+    assert h_explicit_false == h_v5
+    h_v5_sadl_false = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition",
+        action_aux_stop_grad_z_t=False, **common))
+    assert h_v5_sadl_false == h_v5_sadl
+    # The opt-in flag is active: it changes trained parameters.
+    h_stop = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition",
+        action_aux_stop_grad_z_t=True, **common))
+    assert h_stop != h_v5
+    h_stop_sadl = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition",
+        action_aux_stop_grad_z_t=True, **common))
+    assert h_stop_sadl != h_v5_sadl
+    # With action_aux=False the flag is inert: no head, same off-path hash.
+    h_off = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=False, action_aux_site="encoder_transition",
+        action_aux_stop_grad_z_t=True, **common))
+    assert h_off == (
+        "3f7baa0fcee5ba4795660b1c1552c28ce19def3ff0b404fe5e1de6f452f36f81")
+

@@ -86,7 +86,7 @@ class _Trainer:
                  reward_weight=2.0, dec_weight=0.25, variance_weight=1.0,
                  rollout_steps=0, rollout_weight=1.0,
                  action_aux=False, action_aux_weight=0.1,
-                 action_aux_site="h_pred"):
+                 action_aux_site="h_pred", action_aux_stop_grad_z_t=False):
         self.model = model
         self.ema = ema
         self.reward_weight = float(reward_weight)
@@ -152,6 +152,9 @@ class _Trainer:
         #     transition (ft, fa, fn).  Gradients enter BOTH z_t and z_{t+1}
         #     through the online encoder (no stop-grad on either side; the
         #     EMA target encoder is used only for the JEPA MSE target).
+        #     With action_aux_stop_grad_z_t=True (opt-in, v6) the head still
+        #     reads [z_t, z_{t+1}] but the z_t half is detached: only the
+        #     z_{t+1} (fn) side receives action-auxiliary gradients.
         # The head lives on the trainer, not on the model: it adds no
         # checkpoint keys, is never used by planning or evaluation, and is
         # not created at all when action_aux=False (so the default and all
@@ -167,7 +170,12 @@ class _Trainer:
             raise ValueError(
                 "action_aux_site must be 'h_pred' or 'encoder_transition', "
                 f"got {action_aux_site!r}")
+        if action_aux_stop_grad_z_t and action_aux_site != "encoder_transition":
+            raise ValueError(
+                "action_aux_stop_grad_z_t=True requires "
+                "action_aux_site='encoder_transition'")
         self.action_aux_site = action_aux_site
+        self.action_aux_stop_grad_z_t = bool(action_aux_stop_grad_z_t)
         self.action_aux_h_pred = bool(
             self.action_aux and action_aux_site == "h_pred")
         self.action_aux_encoder = bool(
@@ -209,14 +217,19 @@ class _Trainer:
         grad_h = self.action_head.backward(g_logits * w)
         return loss, grad_h, acc
 
-    def _action_aux_transition_loss(self, z_t, z_next, targets, scale=1.0):
+    def _action_aux_transition_loss(self, z_t, z_next, targets, scale=1.0,
+                                    stop_grad_z_t=False):
         """Inverse-dynamics action cross-entropy on [z_t, z_{t+1}].
 
-        Returns ``(loss, grad_z_t, grad_z_next, accuracy)``.  Both halves of
-        the input are differentiable and no stop-grad is applied: callers
-        backprop ``grad_z_t`` through the online encoder on frame t and
-        ``grad_z_next`` through the online encoder on frame t+1.  Gradients
-        are already multiplied by ``scale * action_aux_weight``.
+        Returns ``(loss, grad_z_t, grad_z_next, accuracy)``.  By default both
+        halves of the input are differentiable and no stop-grad is applied:
+        callers backprop ``grad_z_t`` through the online encoder on frame t
+        and ``grad_z_next`` through the online encoder on frame t+1.  With
+        ``stop_grad_z_t=True`` the z_t half is detached: ``grad_z_t`` is
+        ``None`` (the head still reads z_t as a constant context feature, and
+        the head's own parameter gradients are unchanged) while
+        ``grad_z_next`` is unchanged.  Gradients are already multiplied by
+        ``scale * action_aux_weight``.
         """
         z_t = np.asarray(z_t, dtype=np.float32)
         z_next = np.asarray(z_next, dtype=np.float32)
@@ -228,7 +241,8 @@ class _Trainer:
         feats = np.concatenate([z_t, z_next], axis=1)
         loss, g_feat, acc = self._action_aux_loss(
             feats, targets, scale=scale)
-        return loss, g_feat[:, :D], g_feat[:, D:], acc
+        g_zt = None if stop_grad_z_t else g_feat[:, :D]
+        return loss, g_zt, g_feat[:, D:], acc
 
     def _sync_target(self, hard=False):
         for l, lt in zip(self.model.nets["enc"].layers, self.enc_tgt.layers):
@@ -405,6 +419,8 @@ class _Trainer:
         # "encoder_transition" site it reads [z_t, z_{t+1}] from the online
         # encoder on ft and fn; both halves are differentiated (no
         # stop-grad) and their grads are added to the encoder backward below.
+        # With action_aux_stop_grad_z_t=True the z_t half is detached so
+        # only the z_{t+1} (fn) side receives action-auxiliary gradients.
         loss_action, g_pred_action_h, action_acc = 0.0, None, 0.0
         g_action_zt, g_action_z_next = None, None
         if self.action_aux_h_pred:
@@ -414,7 +430,8 @@ class _Trainer:
             z_next_online = m.nets["enc"].forward(to_patches(fn))
             (loss_action, g_action_zt, g_action_z_next, action_acc) = \
                 self._action_aux_transition_loss(
-                    z, z_next_online, fa, scale=1.0)
+                    z, z_next_online, fa, scale=1.0,
+                    stop_grad_z_t=self.action_aux_stop_grad_z_t)
         g_pred_hidden = g_pred_sadl_h
         if g_pred_action_h is not None:
             g_pred_hidden = (g_pred_action_h if g_pred_hidden is None
@@ -680,7 +697,7 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                   variance_weight=1.0,
                   rollout_steps=0, rollout_weight=1.0, history=None,
                   action_aux=False, action_aux_weight=0.1,
-                  action_aux_site="h_pred"):
+                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False):
     rng = np.random.default_rng(seed)
     trainer = _Trainer(model, lr=lr, sigreg_weight=sigreg_weight,
                        sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
@@ -698,7 +715,8 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                        rollout_weight=rollout_weight,
                        action_aux=action_aux,
                        action_aux_weight=action_aux_weight,
-                       action_aux_site=action_aux_site)
+                       action_aux_site=action_aux_site,
+                       action_aux_stop_grad_z_t=action_aux_stop_grad_z_t)
     t0 = time.time()
     for step in range(1, steps + 1):
         d = data_fn(rng)  # fresh data every step: no memorization possible
@@ -732,7 +750,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  pred_residual=False, pred_sadl_site="latent", history=None,
                  lr=3e-4, reward_weight=2.0, dec_weight=0.25,
                  variance_weight=1.0, action_aux=False,
-                 action_aux_weight=0.1, action_aux_site="h_pred"):
+                 action_aux_weight=0.1, action_aux_site="h_pred",
+                 action_aux_stop_grad_z_t=False):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -776,7 +795,11 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     dynamics head reading the online encoder transition [z_t, z_{t+1}] on the
     sampled single-step transition (ft, fa, fn), with gradients entering
     both z_t and z_{t+1} through the online encoder (no stop-grad on either
-    side; the EMA target encoder is used only for the JEPA MSE target).  The
+    side; the EMA target encoder is used only for the JEPA MSE target).
+    ``action_aux_stop_grad_z_t=True`` (opt-in, requires the
+    "encoder_transition" site) keeps ``[z_t, z_{t+1}]`` as the head input
+    but detaches the z_t half, so action-auxiliary gradients enter the online
+    encoder only through z_{t+1} (frame t+1).  The
     head is owned by the trainer, not the model: no checkpoint keys or model
     parameters change, it is unused at evaluation/planning time, and
     action_aux=False leaves every existing training path bitwise unchanged.
@@ -812,7 +835,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                          variance_weight=variance_weight,
                          history=history, action_aux=action_aux,
                          action_aux_weight=action_aux_weight,
-                         action_aux_site=action_aux_site)
+                         action_aux_site=action_aux_site,
+                         action_aux_stop_grad_z_t=action_aux_stop_grad_z_t)
 
 
 def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
@@ -826,7 +850,7 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   history=None, lr=3e-4, reward_weight=2.0,
                   dec_weight=0.25, variance_weight=1.0,
                   action_aux=False, action_aux_weight=0.1,
-                  action_aux_site="h_pred"):
+                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -842,8 +866,10 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     H_pred (single-step + rollout steps), while
     ``action_aux_site="encoder_transition"`` reads the online encoder
     transition ``[z_t, z_{t+1}]`` on the sampled single-step transition and
-    backpropagates into both z sides.  The head lives on the trainer (no
-    model/checkpoint changes) and is unused at evaluation time.
+    backpropagates into both z sides; ``action_aux_stop_grad_z_t=True``
+    detaches the z_t half so gradients enter only through z_{t+1}.  The head
+    lives on the trainer (no model/checkpoint changes) and is unused at
+    evaluation time.
     """
     frames = np.asarray(frames, dtype=np.float32)
     actions = np.asarray(actions, dtype=int)
@@ -877,4 +903,5 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                          variance_weight=variance_weight,
                          history=history, action_aux=action_aux,
                          action_aux_weight=action_aux_weight,
-                         action_aux_site=action_aux_site)
+                         action_aux_site=action_aux_site,
+                         action_aux_stop_grad_z_t=action_aux_stop_grad_z_t)
