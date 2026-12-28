@@ -445,7 +445,9 @@ round: expose the existing pre-action-trained `nets["reward"]` to the strict
 planner with corrected pre-action indexing and score
 `Σ R(z_t,a_t) + 1.0·Σ V(z_t)` (control arms `value_only`, `reward_only`,
 candidate `value_plus_reward`; fresh seeds 118–120; pre-registered gates in
-`report.md`). No formal seeds 0–9 were run; v7 `NO_GO` stands.
+`report.md`). No formal seeds 0–9 were run; v7 `NO_GO` stands. That action
+was subsequently implemented and screened in the next section (result:
+`NO_GO`).
 
 Reproduce diagnostic (takes ~425 s):
 
@@ -458,6 +460,67 @@ Reproduce diagnostic (takes ~425 s):
 
 Tests: `tests/test_sadl_bottleneck_diag.py` (9 tests) plus the related SADL/
 model/planning suites: 119 passed, 1 skipped.
+
+### Planner scoring screen (seeds 118–120; screening **`NO_GO`**, NOT formal results)
+
+Commit `f243947` added the strict-CEM scoring arms requested by the
+diagnostic report: `value_only` (`Σ_{t=1..H} V(z_t)`), corrected pre-action
+`reward_only` (`Σ_{t=0..H-1} R(z_t,a_t)`, fixing the old post-action
+`z_{t+1}` indexing), and `reward_plus_value` (fixed `β=1.0`, `γ=1.0`);
+`_PlanningModelView` now exposes `nets["reward"]` only when
+`allow_reward=True` and keeps all other heads/attributes forbidden with
+`PermissionError`. Old `value`/`goal` default paths are golden-tested
+unchanged.
+
+Pre-registered protocol (`experiments/planner_scoring_screen/protocol.md`,
+sha256 `cc97aa54a3596aa4d6ae65bb209717bee0450f27725b76fb77e04c5eb3c4e5de`)
+and script (`examples/planner_scoring_screen.py`, sha256
+`d44513e9b43328caf5302adbc9f3ea85a7046ca3d407f836c8b7ba1321fa846a`) were
+committed before running seeds 118–120 (commit `85fb5c7`). Raw results:
+`experiments/planner_scoring_screen/screening.json` (sha256
+`e1b26157c0d681470e8a6bc66b8e9a4c586be40d4b846c9ab9c3af799630fd3d`,
+`screening_only: true`, `formal_results: false`) and `screening.log`; report:
+`experiments/planner_scoring_screen/report.md`.
+
+Result: **`NO_GO` (`main_gate_failed`)** — G0 and G_pre pass, G_main fails.
+G0: 3/3 models, 3/3 value heads, 9/9 planning runs completed, no
+errors/NaN/timeout, wall `58.2564 s ≤ 900 s`, 36/36 historical hashes
+unchanged before/after, strict-view permission 3/3 passed. G_pre (held-out
+1024 real transitions, pre-action input): 3/3 `corr ↑`
+(`0.3663/0.4110/0.2360 > 0`) and `AUC ↑` (`0.8149/0.8309/0.7292 > 0.5`)
+pass, but `R² ↑` is negative (`-0.400/-0.372/-0.745`, poor calibration).
+
+G_main, paired seeds 118/119/120, `pellets_per_episode ↑`:
+A `value_only` `[0.2917, 0.3750, 0.4583]` (mean `0.3750 ± 0.0833`);
+B `reward_only` `[0.1667, 0.1667, 0.2500]` (mean `0.1944 ± 0.0481`);
+C `reward_plus_value` `[0.2083, 0.4167, 0.3750]` (mean `0.3333 ± 0.1102`).
+C is above A on only 1/3 seeds (requires 3/3), mean paired diff `-0.0417`
+(requires `≥ 0.25`), candidate mean `0.3333` (requires `≥ 0.75`); C ≥ B passes
+(3/3). `mean_distance_px ↓`: A `15.4458 ± 0.7591` < C `17.6252 ± 1.0462` <
+B `17.9336 ± 2.0451` (smaller better). Reward arms shift actions toward
+left/right (B 73.1%, C 62.4% vs A 31.5% reference shares) and degrade
+distance, while C recovers `+0.1389 ↑` mean pellets over B but not over A.
+No β/horizon/threshold tuning, no expansion, and **formal seeds 0–9 were
+not run**; v7/frozen history hashes remain unchanged.
+
+Next independent pre-registered action (proposed in
+`experiments/planner_scoring_screen/report.md` §5, **not implemented or run
+this round**): align predictor training targets to a stop-gradient online
+encoder (`pred_target="online_stop_grad"` vs default EMA target) with strict
+`value_only` scoring on fresh seeds 121–123, predictor gates before planning,
+and a separate frozen protocol.
+
+Reproduce screening (deterministic; pure numpy; ~58 s):
+
+```bash
+/c/ProgramData/miniforge3/python examples/planner_scoring_screen.py \
+  --out experiments/planner_scoring_screen/screening.json \
+  2>&1 | tee experiments/planner_scoring_screen/screening.log
+```
+
+Tests: `tests/test_planner_scoring_screen.py` (15 tests),
+`tests/test_planning_latent.py` (17 tests), plus existing SADL/model/planning
+suites.
 
 ## Honest limits
 
