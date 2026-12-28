@@ -1,11 +1,13 @@
 """Tests for tiny_jepa.planning_latent (pure latent-space planning)."""
 
 import os
+import sys
 
 import numpy as np
 import pytest
 
 from tiny_jepa import TinyJEPA
+from tiny_jepa.model import one_hot
 from tiny_jepa.planning_latent import (
     LatentValue,
     imagine_batch,
@@ -13,6 +15,11 @@ from tiny_jepa.planning_latent import (
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXAMPLES = os.path.join(ROOT, "examples")
+if EXAMPLES not in sys.path:
+    sys.path.insert(0, EXAMPLES)
+
+import latent_planning_eval as lpe  # noqa: E402
 
 
 class _ToyPred:
@@ -43,6 +50,14 @@ class _ToyReward:
         x = np.asarray(x, dtype=np.float32)
         a = x[:, 4:9].argmax(axis=1)
         return (a == 4).astype(np.float32)[:, None]
+
+
+class _LatentCoordReward:
+    """R(z, a) = z[0]: depends only on the latent, never on the action."""
+
+    def forward(self, x):
+        x = np.asarray(x, dtype=np.float32)
+        return x[:, 0:1].copy()
 
 
 class _ToyModel:
@@ -252,6 +267,271 @@ def test_planner_runs_with_only_encode_and_predictor():
         guarded.perceive_pellet(frame)
     with pytest.raises(AssertionError):
         guarded.nets["pellet"]
+
+
+def _manual_sum_score(toy, value_head, z0, seq, beta, gamma=1.0):
+    """Reference pre-action reward + optional value score for one sequence."""
+    seq_arr = np.asarray([seq], dtype=np.int64)
+    horizon = seq_arr.shape[1]
+    traj = imagine_batch(toy, z0, seq_arr)[0]
+    discounts = gamma ** np.arange(horizon)
+    rewards = []
+    for t in range(horizon):
+        z_pre = z0 if t == 0 else traj[t - 1]
+        x = np.concatenate(
+            [z_pre[None], one_hot(seq_arr[:, t], toy.n_actions)], axis=1)
+        rewards.append(float(toy.nets["reward"].forward(x)[0, 0]))
+    rewards = np.asarray(rewards, dtype=np.float64)
+    reward_s = float((rewards * discounts).sum())
+    if value_head is None:
+        return reward_s
+    vals = np.asarray(value_head.predict(traj), dtype=np.float64)
+    value_s = float((vals * discounts).sum())
+    return reward_s + float(beta) * value_s
+
+
+def test_reward_only_uses_pre_action_latent_indexing():
+    toy = _ToyModel()
+    toy.nets["reward"] = _LatentCoordReward()
+    z0 = np.zeros(4, dtype=np.float32)
+    # H=1: R(z_0, a) = z_0[0] = 0 for every action.  The old post-action
+    # indexing evaluated R(z_1, a), which is nonzero for actions 3/4.
+    action1, info1 = plan_latent_cem(
+        toy, z0, use_reward_head=True, horizon=1, n_samples=64,
+        n_elite=12, n_iters=4, seed=0, return_info=True)
+    assert 0 <= action1 < toy.n_actions
+    assert info1["best_score"] == 0.0
+    assert info1["first_iter_score_std"] == 0.0
+    # H=2: pre-action score = R(z_0, a_0) + R(z_1, a_1) = 0 + delta(a_0);
+    # maximum +1 is reached by first action 4.  The post-action score for
+    # the same [4, 4] sequence would be R(z_1, a_0) + R(z_2, a_1) = 3.
+    action2, info2 = plan_latent_cem(
+        toy, z0, use_reward_head=True, horizon=2, n_samples=64,
+        n_elite=12, n_iters=4, seed=0, return_info=True)
+    assert action2 == 4
+    assert info2["best_seq"] == [4, 4]
+    assert info2["best_score"] == pytest.approx(1.0)
+    manual = _manual_sum_score(toy, None, z0, info2["best_seq"], beta=0.0)
+    assert info2["best_score"] == pytest.approx(manual)
+    traj = imagine_batch(toy, z0, np.array([info2["best_seq"]]))[0]
+    post = 0.0
+    for t in range(2):
+        x = np.concatenate([
+            traj[t][None],
+            one_hot(np.array([info2["best_seq"][t]]), toy.n_actions)],
+            axis=1)
+        post += float(toy.nets["reward"].forward(x)[0, 0])
+    assert post == pytest.approx(3.0)
+    assert post != pytest.approx(info2["best_score"])
+
+
+def test_reward_plus_value_score_accumulation_and_modes():
+    toy = _ToyModel()
+    z0 = np.zeros(4, dtype=np.float32)
+    goal = np.array([2.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    vh = _QuadValue(goal)
+    kwargs = dict(
+        horizon=2, n_samples=64, n_elite=12, n_iters=4, gamma=1.0,
+        value_score_mode="sum", reward_score_mode="sum", seed=0,
+        return_info=True)
+    a_r, info_r = plan_latent_cem(toy, z0, use_reward_head=True, **kwargs)
+    a_v, info_v = plan_latent_cem(toy, z0, value_head=vh, **kwargs)
+    a_c0, info_c0 = plan_latent_cem(
+        toy, z0, value_head=vh, use_reward_head=True,
+        reward_value_weight=0.0, **kwargs)
+    a_c1, info_c1 = plan_latent_cem(
+        toy, z0, value_head=vh, use_reward_head=True,
+        reward_value_weight=1.0, **kwargs)
+    a_c2, info_c2 = plan_latent_cem(
+        toy, z0, value_head=vh, use_reward_head=True,
+        reward_value_weight=2.0, **kwargs)
+
+    assert info_r["objective"] == "reward"
+    assert info_v["objective"] == "value"
+    assert info_c0["objective"] == "reward_plus_value"
+    assert info_c0["reward_value_weight"] == 0.0
+    assert info_c1["reward_value_weight"] == 1.0
+    # beta=0 combined reproduces the reward-only objective exactly.
+    assert a_c0 == a_r
+    assert info_c0["best_seq"] == info_r["best_seq"]
+    assert info_c0["best_score"] == pytest.approx(info_r["best_score"])
+    assert info_c0["objective"] != info_r["objective"]
+
+    for beta, action, info in ((1.0, a_c1, info_c1),
+                               (2.0, a_c2, info_c2)):
+        assert action == 4
+        assert info["best_seq"] == [4, 4]
+        expected = _manual_sum_score(
+            toy, vh, z0, info["best_seq"], beta=beta)
+        assert info["best_score"] == pytest.approx(expected)
+        # same sequence: reward sum 2.0, value sum -1.0
+        assert info["best_score"] == pytest.approx(2.0 - beta)
+    # For the same best sequence, combined = reward-only + beta * value-only.
+    assert info_c1["best_score"] == pytest.approx(
+        info_r["best_score"] + 1.0 * info_v["best_score"])
+    assert info_c2["best_score"] == pytest.approx(
+        info_r["best_score"] + 2.0 * info_v["best_score"])
+
+
+def test_plan_latent_rejects_invalid_combined_objective():
+    toy = _ToyModel()
+    z0 = np.zeros(4, dtype=np.float32)
+    vh = _QuadValue(z0)
+    with pytest.raises(ValueError):
+        plan_latent_cem(toy, z0, value_head=vh, reward_value_weight=1.0)
+    with pytest.raises(ValueError):
+        plan_latent_cem(toy, z0, use_reward_head=True,
+                        reward_value_weight=1.0)
+    with pytest.raises(ValueError):
+        plan_latent_cem(toy, z0, value_head=vh, use_reward_head=True)
+    with pytest.raises(ValueError):
+        plan_latent_cem(toy, z0, value_head=vh, use_reward_head=True,
+                        reward_value_weight=-0.1)
+    with pytest.raises(ValueError):
+        plan_latent_cem(toy, z0, value_head=vh, use_reward_head=True,
+                        reward_value_weight=float("nan"))
+    with pytest.raises(ValueError):
+        plan_latent_cem(toy, z0, value_head=vh, use_reward_head=True,
+                        reward_value_weight=float("inf"))
+    with pytest.raises(ValueError):
+        plan_latent_cem(toy, z0, z_goal=z0, value_head=vh,
+                        use_reward_head=True, reward_value_weight=1.0)
+
+
+def test_combined_planner_deterministic_and_finite():
+    toy = _ToyModel()
+    z0 = np.zeros(4, dtype=np.float32)
+    vh = _QuadValue(np.array([2.0, 0.0, 0.0, 0.0], dtype=np.float32))
+    kwargs = dict(
+        value_head=vh, use_reward_head=True, reward_value_weight=1.0,
+        horizon=3, n_samples=32, n_elite=8, n_iters=3, gamma=1.0,
+        seed=7, return_info=True)
+    a1, i1 = plan_latent_cem(toy, z0, **kwargs)
+    a2, i2 = plan_latent_cem(toy, z0, **kwargs)
+    assert a1 == a2
+    assert i1["best_seq"] == i2["best_seq"]
+    assert i1["best_score"] == i2["best_score"]
+    assert i1["elite_mean"] == i2["elite_mean"]
+    assert i1["objective"] == "reward_plus_value"
+    assert i1["reward_value_weight"] == 1.0
+    assert 0 <= a1 < toy.n_actions
+    assert np.isfinite(i1["best_score"])
+    assert np.all(np.isfinite(i1["elite_mean"]))
+
+
+def test_default_value_and_goal_paths_unchanged_golden():
+    toy = _ToyModel()
+    z0 = np.zeros(4, dtype=np.float32)
+    goal = np.array([2.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    action, info = plan_latent_cem(
+        toy, z0, value_head=_QuadValue(goal), horizon=2, n_samples=64,
+        n_elite=12, n_iters=4, value_score_mode="final", seed=0,
+        return_info=True)
+    assert action == 4
+    assert info == {
+        "best_score": -0.0,
+        "best_seq": [4, 4],
+        "elite_mean": [-0.5, 0.0, 0.0, 0.0],
+        "first_iter_score_std": 4.232385372044941,
+        "objective": "value",
+        "horizon": 2,
+        "n_samples": 64,
+        "n_elite": 12,
+        "n_iters": 4,
+    }
+    action_g, info_g = plan_latent_cem(
+        toy, z0, z_goal=np.array([3.0, 0.0, 0.0, 0.0], np.float32),
+        horizon=3, n_samples=64, n_elite=12, n_iters=4, metric="l2",
+        goal_score_type="absolute", goal_score_mode="final", seed=0,
+        return_info=True)
+    assert action_g == 4
+    assert info_g == {
+        "best_score": -0.0,
+        "best_seq": [4, 4, 4],
+        "elite_mean": [-1.2702200572599402, -0.08333333333333333, 0.0, 0.0],
+        "first_iter_score_std": 1.1508158512193554,
+        "objective": "goal",
+        "horizon": 3,
+        "n_samples": 64,
+        "n_elite": 12,
+        "n_iters": 4,
+    }
+
+    model = TinyJEPA(seed=5)
+    rng = np.random.default_rng(2)
+    frame = rng.random((32, 32)).astype(np.float32)
+    v = LatentValue(latent_dim=model.latent_dim, hidden=16, seed=0)
+    action_m, info_m = plan_latent_cem(
+        model, frame, value_head=v, horizon=3, n_samples=16, n_elite=4,
+        n_iters=2, seed=7, return_info=True)
+    assert action_m == 0
+    assert info_m == {
+        "best_score": 1.5673055946826935,
+        "best_seq": [0, 2, 2],
+        "elite_mean": [1.4023002237081528, 1.4896092042326927],
+        "first_iter_score_std": 0.38834049760689227,
+        "objective": "value",
+        "horizon": 3,
+        "n_samples": 16,
+        "n_elite": 4,
+        "n_iters": 2,
+    }
+
+
+def test_strict_view_permissions_only_encode_pred_reward():
+    base = TinyJEPA(seed=0)
+    rng = np.random.default_rng(3)
+    frame = rng.random((32, 32)).astype(np.float32)
+    view = lpe._PlanningModelView(base, allow_reward=True)
+    assert view.n_actions == base.n_actions
+    assert view.latent_dim == base.latent_dim
+    np.testing.assert_array_equal(view.encode(frame), base.encode(frame))
+    x = rng.standard_normal(
+        (4, base.latent_dim + base.n_actions)).astype(np.float32)
+    np.testing.assert_array_equal(
+        view.nets["pred"].forward(x), base.nets["pred"].forward(x))
+    np.testing.assert_array_equal(
+        view.nets["reward"].forward(x), base.nets["reward"].forward(x))
+    for head in ("pellet", "agenth", "dec", "enc", "nonexistent"):
+        with pytest.raises(PermissionError):
+            _ = view.nets[head]
+    for attr in ("plan", "perceive_pellet", "perceive_agent",
+                 "encode_batch", "encode_with_hidden_batch",
+                 "agent", "pellet", "world", "simulator"):
+        with pytest.raises(PermissionError):
+            getattr(view, attr)
+    view_no_reward = lpe._PlanningModelView(base, allow_reward=False)
+    _ = view_no_reward.nets["pred"]
+    with pytest.raises(PermissionError):
+        _ = view_no_reward.nets["reward"]
+
+
+def test_strict_view_runs_all_three_scoring_arms():
+    base = TinyJEPA(seed=0)
+    rng = np.random.default_rng(0)
+    frame = rng.random((32, 32)).astype(np.float32)
+    v = LatentValue(latent_dim=base.latent_dim, hidden=16, seed=0)
+    view_value = lpe._PlanningModelView(base, allow_reward=False)
+    view_reward = lpe._PlanningModelView(base, allow_reward=True)
+    kwargs = dict(horizon=2, n_samples=16, n_elite=4, n_iters=2,
+                  gamma=1.0, seed=3, return_info=True)
+    a_v, i_v = plan_latent_cem(
+        view_value, frame, value_head=v, value_score_mode="sum", **kwargs)
+    a_r, i_r = plan_latent_cem(
+        view_reward, frame, use_reward_head=True,
+        reward_score_mode="sum", **kwargs)
+    a_c, i_c = plan_latent_cem(
+        view_reward, frame, value_head=v, use_reward_head=True,
+        reward_value_weight=1.0, value_score_mode="sum",
+        reward_score_mode="sum", **kwargs)
+    assert i_v["objective"] == "value"
+    assert i_r["objective"] == "reward"
+    assert i_c["objective"] == "reward_plus_value"
+    assert i_c["reward_value_weight"] == 1.0
+    for action, info in ((a_v, i_v), (a_r, i_r), (a_c, i_c)):
+        assert 0 <= action < base.n_actions
+        assert np.isfinite(info["best_score"])
+        assert np.all(np.isfinite(info["elite_mean"]))
 
 
 def test_planning_latent_source_has_no_shortcut_identifiers():

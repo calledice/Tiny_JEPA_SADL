@@ -7,7 +7,7 @@ its *learned latent dynamics* only::
     z_t       = predictor(z_{t-1}, action_t)          # imagined future
     score     = f(z_0, z_1, ..., z_H[, z_goal])       # latent-space objective
 
-Three latent-only objectives are supported:
+The supported latent-only objectives are:
 
 * ``value_head``: a learned latent value V(z) (a small MLP, fitted offline on
   encoder latents, see :class:`LatentValue`).  Candidate sequences are scored
@@ -16,7 +16,15 @@ Three latent-only objectives are supported:
   goal latent ``z_goal`` under an L2 or cosine metric.  Reproduces the
   GWMR-style latent-goal objective without needing any pixel coordinates.
 * ``use_reward_head``: the model's own reward head ``r(z, a)`` evaluated on
-  imagined latents, discounted over the rollout.
+  the **pre-action** latent ``z_t`` (``z_0 = enc(frame)``,
+  ``z_{t+1} = pred(z_t, a_t)``), matching the reward head's training input
+  ``[enc(frame_t), one_hot(a_t)]``.  Discounted over the rollout.
+* ``value_head`` + ``use_reward_head=True`` + ``reward_value_weight=beta``:
+  eat-aware combined score ``sum_t gamma**t * R(z_t, a_t)
+  + beta * sum_t gamma**t * V(z_{t+1})`` (with ``gamma=1`` this is the
+  pre-registered ``sum_t R(z_t, a_t) + beta * sum_{t=1..H} V(z_t)``).
+  ``beta`` is caller-supplied; the screening protocol fixes ``beta=1.0`` and
+  does not sweep it.
 
 The action candidate space is the model's discrete ``0 .. n_actions-1`` set and
 the search budget is explicit (``horizon``, ``n_samples``, ``n_elite``,
@@ -170,9 +178,9 @@ def _reward_batch(model, Z, actions):
 
 
 def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
-                    use_reward_head=False, horizon=4, n_samples=64,
-                    n_elite=16, n_iters=3, gamma=1.0,
-                    metric="l2", goal_score_type="absolute",
+                    use_reward_head=False, reward_value_weight=None,
+                    horizon=4, n_samples=64, n_elite=16, n_iters=3,
+                    gamma=1.0, metric="l2", goal_score_type="absolute",
                     goal_score_mode="final", reward_score_mode="sum",
                     value_score_mode="sum", seed=None, return_info=False):
     """Plan one action with cross-entropy-method search over latent futures.
@@ -180,13 +188,20 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
     Exactly one objective must be selected:
 
     * ``value_head`` (object with ``predict(z)``): maximize a learned latent
-      value along the imagined trajectory.
+      value along the imagined trajectory (objective ``"value"``).
     * ``z_goal`` ((D,) array): latent goal; ``goal_score_type='absolute'``
       minimizes distance to it, ``'progress'`` maximizes ``d(z0, g) -
       d(z_t, g)``.  ``goal_score_mode`` is ``'final'`` or ``'min'`` (closest
-      approach along the rollout).
+      approach along the rollout) (objective ``"goal"``).
     * ``use_reward_head=True``: maximize the model's reward head evaluated on
-      the imagined latents (discounted by ``gamma``).
+      the pre-action latent ``z_t`` paired with action ``a_t`` (discounted by
+      ``gamma``; objective ``"reward"``).
+    * ``value_head`` + ``use_reward_head=True`` + ``reward_value_weight=beta``:
+      combined eat-aware score
+      ``reward_score + beta * value_score`` with the same per-step pre-action
+      reward indexing (objective ``"reward_plus_value"``).  ``beta`` must be
+      finite and ``>= 0``.  For ``gamma=1`` and ``sum`` score modes this is
+      ``sum_t R(z_t, a_t) + beta * sum_{t=1..H} V(z_t)``.
 
     Args / returns mirror ``TinyJEPA.plan``-style single-step use: returns an
     int action in ``[0, model.n_actions)``; with ``return_info=True`` returns
@@ -194,11 +209,26 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
     smoothing as ``planning.cem_plan``.  Sampling is deterministic given
     ``seed``.
     """
+    has_reward = bool(use_reward_head)
+    combined = reward_value_weight is not None
+    if combined:
+        if z_goal is not None:
+            raise ValueError("reward_value_weight cannot be combined with "
+                             "z_goal")
+        if value_head is None or not has_reward:
+            raise ValueError("reward_value_weight requires both value_head "
+                             "and use_reward_head=True")
+        beta = float(reward_value_weight)
+        if not np.isfinite(beta) or beta < 0.0:
+            raise ValueError("reward_value_weight must be finite and >= 0")
+    else:
+        beta = None
     n_objectives = int(value_head is not None) + int(z_goal is not None) \
-        + int(bool(use_reward_head))
-    if n_objectives != 1:
+        + int(has_reward)
+    if not combined and n_objectives != 1:
         raise ValueError("provide exactly one of value_head, z_goal, "
-                         "use_reward_head")
+                         "use_reward_head (or value_head + "
+                         "use_reward_head with reward_value_weight)")
     horizon = int(horizon)
     n_samples = int(n_samples)
     n_elite = int(n_elite)
@@ -247,7 +277,7 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
 
         traj = imagine_batch(model, z0, seqs)          # (K,H,D)
         K = n_samples
-        if value_head is not None:
+        if value_head is not None and not combined:
             vals = np.asarray(
                 value_head.predict(traj.reshape(-1, D)),
                 dtype=np.float64).reshape(K, horizon)
@@ -274,16 +304,40 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
                 scores = d0 - d_t
             objective = "goal"
         else:
+            # Reward head training input is pre-action [enc(frame_t),
+            # one_hot(a_t)].  traj[:, t] is post-action z_{t+1}, so use z_t:
+            # t=0 -> z0 (tiled), t>=1 -> traj[:, t-1].
             r = np.empty((K, horizon), dtype=np.float64)
+            z_pre0 = np.tile(z0, (K, 1)).astype(np.float32)
             for t in range(horizon):
-                r[:, t] = _reward_batch(model, traj[:, t], seqs[:, t])
+                z_pre = z_pre0 if t == 0 else traj[:, t - 1]
+                r[:, t] = _reward_batch(model, z_pre, seqs[:, t])
             if reward_score_mode == "sum":
-                scores = (r * discounts[None]).sum(axis=1)
+                reward_scores = (r * discounts[None]).sum(axis=1)
             elif reward_score_mode == "mean":
-                scores = r.mean(axis=1)
+                reward_scores = r.mean(axis=1)
             else:
-                scores = r[:, -1]
-            objective = "reward"
+                reward_scores = r[:, -1]
+            if combined:
+                vals = np.asarray(
+                    value_head.predict(traj.reshape(-1, D)),
+                    dtype=np.float64).reshape(K, horizon)
+                if value_score_mode == "sum":
+                    value_scores = (vals * discounts[None]).sum(axis=1)
+                elif value_score_mode == "mean":
+                    value_scores = vals.mean(axis=1)
+                elif value_score_mode == "final":
+                    value_scores = vals[:, -1]
+                elif value_score_mode == "max":
+                    value_scores = vals.max(axis=1)
+                else:  # progress
+                    v0 = float(value_head.predict(z0))
+                    value_scores = vals[:, -1] - v0
+                scores = reward_scores + beta * value_scores
+                objective = "reward_plus_value"
+            else:
+                scores = reward_scores
+                objective = "reward"
 
         if not np.all(np.isfinite(scores)):
             raise FloatingPointError("non-finite planning scores")
@@ -304,7 +358,7 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
 
     action = int(best_seq[0])
     if return_info:
-        return action, {
+        info = {
             "best_score": float(best_score),
             "best_seq": [int(a) for a in best_seq],
             "elite_mean": elite_means,
@@ -315,6 +369,9 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
             "n_elite": n_elite,
             "n_iters": n_iters,
         }
+        if combined:
+            info["reward_value_weight"] = float(beta)
+        return action, info
     return action
 
 

@@ -92,7 +92,9 @@ PLANNER_INFO = {
     "latent_reward_cem": {
         "uses_forbidden_shortcuts": False,
         "description": "CEM over imagined futures scored by the model's own "
-                       "reward head r(z,a) on imagined latents (gamma=0.97).",
+                       "reward head r(z_t,a_t) on pre-action latents z_t "
+                       "(z_0=enc(frame); t>=1 previous imagined latent), "
+                       "gamma=0.97.",
     },
     "ablation_action_blind": {
         "uses_forbidden_shortcuts": False,
@@ -405,9 +407,9 @@ def evaluate_all_planners(model, value_head, args):
     NI = args.n_iters
     ep, ep_len, pseed = args.plan_episodes, args.plan_ep_len, args.plan_seed
 
-    # Strict views: latent planners can only touch encode + predictor
-    # (and reward for the reward-head planner). Forbidden heads/plan are
-    # unreachable by construction.
+    # Strict views: latent planners can only touch encode + nets["pred"]
+    # (and nets["reward"] when allow_reward=True).  Forbidden heads,
+    # model.plan, simulator state and perceptors raise PermissionError.
     view = _PlanningModelView(model, allow_reward=False)
     view_blind = _PlanningModelView(model, action_mode="blind",
                                     allow_reward=False)
