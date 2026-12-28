@@ -1,0 +1,80 @@
+collecting training data: 64 x 32 (seed 12345)
+=== arm baseline: {} ===
+  seed 0: train=9.5s value=0.6s diag=0.0s plan=2.0s pred_norm=1.1464 pellets=0.333 actfrac=0.0066 actvar=0.0049 v_imag=0.034 z_erank=2.01 pred_erank=1.92
+  seed 1: train=8.9s value=0.6s diag=0.0s plan=2.0s pred_norm=1.1737 pellets=0.542 actfrac=0.0136 actvar=0.0076 v_imag=0.254 z_erank=3.41 pred_erank=3.47
+  seed 2: train=9.0s value=0.6s diag=0.0s plan=1.9s pred_norm=1.0381 pellets=0.458 actfrac=0.0037 actvar=0.0042 v_imag=0.169 z_erank=1.95 pred_erank=1.80
+  seed 3: train=9.1s value=0.6s diag=0.0s plan=1.9s pred_norm=1.0266 pellets=0.417 actfrac=0.0117 actvar=0.0048 v_imag=0.358 z_erank=1.39 pred_erank=1.37
+  seed 4: train=9.4s value=0.6s diag=0.1s plan=2.2s pred_norm=1.0970 pellets=0.208 actfrac=0.0152 actvar=0.0072 v_imag=0.350 z_erank=2.28 pred_erank=2.30
+  seed 5: train=9.2s value=0.6s diag=0.1s plan=2.0s pred_norm=1.1551 pellets=0.417 actfrac=0.0158 actvar=0.0111 v_imag=0.345 z_erank=3.06 pred_erank=3.03
+  seed 6: train=9.3s value=0.5s diag=0.0s plan=2.0s pred_norm=1.1165 pellets=0.250 actfrac=0.0058 actvar=0.0056 v_imag=0.254 z_erank=1.78 pred_erank=1.75
+  seed 7: train=9.4s value=0.6s diag=0.0s plan=2.1s pred_norm=1.1229 pellets=0.458 actfrac=0.0100 actvar=0.0071 v_imag=0.211 z_erank=2.66 pred_erank=2.60
+  seed 8: train=9.1s value=0.6s diag=0.0s plan=2.1s pred_norm=1.1238 pellets=0.375 actfrac=0.0053 actvar=0.0046 v_imag=0.263 z_erank=2.51 pred_erank=2.43
+  seed 9: train=10.5s value=0.7s diag=0.1s plan=2.2s pred_norm=1.1185 pellets=0.500 actfrac=0.0107 actvar=0.0055 v_imag=0.351 z_erank=2.97 pred_erank=2.84
+=== arm residual: {'pred_residual': True} ===
+  seed 0: train=9.5s value=0.5s diag=0.0s plan=2.3s pred_norm=1.0330 pellets=0.375 actfrac=0.0066 actvar=0.0041 v_imag=0.377 z_erank=1.89 pred_erank=1.96
+  seed 1: train=9.9s value=0.6s diag=0.0s plan=2.1s pred_norm=1.0533 pellets=0.750 actfrac=0.0056 actvar=0.0054 v_imag=0.381 z_erank=3.27 pred_erank=3.55
+  seed 2: train=9.6s value=0.6s diag=0.0s plan=2.2s pred_norm=0.9917 pellets=0.875 actfrac=0.0056 actvar=0.0029 v_imag=0.360 z_erank=1.40 pred_erank=1.43
+  seed 3: train=10.4s value=0.6s diag=0.1s plan=2.2s pred_norm=0.9997 pellets=0.292 actfrac=0.0092 actvar=0.0033 v_imag=0.419 z_erank=1.99 pred_erank=2.13
+  seed 4: train=10.2s value=0.6s diag=0.1s plan=2.2s pred_norm=1.0021 pellets=0.417 actfrac=0.0109 actvar=0.0053 v_imag=0.346 z_erank=1.53 pred_erank=1.64
+  seed 5: train=9.5s value=0.6s diag=0.1s plan=2.2s pred_norm=1.0180 pellets=0.500 actfrac=0.0131 actvar=0.0086 v_imag=0.406 z_erank=2.23 pred_erank=2.54
+  seed 6: train=9.2s value=0.6s diag=0.1s plan=2.2s pred_norm=0.9955 pellets=0.458 actfrac=0.0055 actvar=0.0042 v_imag=0.369 z_erank=1.96 pred_erank=2.16
+  seed 7: train=9.8s value=0.6s diag=0.1s plan=2.1s pred_norm=1.0628 pellets=0.250 actfrac=0.0062 actvar=0.0032 v_imag=0.283 z_erank=1.38 pred_erank=1.43
+  seed 8: train=9.8s value=0.6s diag=0.0s plan=2.3s pred_norm=1.0236 pellets=0.125 actfrac=0.0039 actvar=0.0028 v_imag=0.346 z_erank=1.98 pred_erank=2.12
+  seed 9: train=9.7s value=0.6s diag=0.1s plan=2.0s pred_norm=1.0399 pellets=0.333 actfrac=0.0068 actvar=0.0032 v_imag=0.404 z_erank=2.00 pred_erank=2.12
+=== arm sadl_residual: {'pred_residual': True, 'pred_sigreg_weight': 0.03, 'pred_sadl_weight': 0.01, 'pred_sadl_site': 'residual'} ===
+  seed 0: train=11.1s value=0.6s diag=0.1s plan=2.0s pred_norm=1.0734 pellets=0.583 actfrac=0.0063 actvar=0.0061 v_imag=0.355 z_erank=2.36 pred_erank=2.44
+  seed 1: train=11.1s value=0.6s diag=0.0s plan=2.1s pred_norm=1.0748 pellets=0.583 actfrac=0.0058 actvar=0.0068 v_imag=0.374 z_erank=3.53 pred_erank=3.89
+  seed 2: train=11.2s value=0.6s diag=0.1s plan=2.2s pred_norm=0.9938 pellets=0.667 actfrac=0.0070 actvar=0.0039 v_imag=0.366 z_erank=1.83 pred_erank=1.85
+  seed 3: train=11.6s value=0.6s diag=0.0s plan=2.2s pred_norm=1.0148 pellets=0.375 actfrac=0.0073 actvar=0.0044 v_imag=0.466 z_erank=2.18 pred_erank=2.33
+  seed 4: train=11.3s value=0.6s diag=0.1s plan=2.2s pred_norm=1.0206 pellets=0.667 actfrac=0.0124 actvar=0.0063 v_imag=0.337 z_erank=1.80 pred_erank=1.93
+  seed 5: train=11.1s value=0.6s diag=0.0s plan=2.1s pred_norm=1.0172 pellets=0.458 actfrac=0.0132 actvar=0.0097 v_imag=0.425 z_erank=2.42 pred_erank=2.77
+  seed 6: train=11.3s value=0.6s diag=0.0s plan=2.3s pred_norm=1.0061 pellets=0.333 actfrac=0.0059 actvar=0.0051 v_imag=0.390 z_erank=2.18 pred_erank=2.36
+  seed 7: train=11.7s value=0.6s diag=0.1s plan=2.3s pred_norm=1.0196 pellets=0.375 actfrac=0.0070 actvar=0.0048 v_imag=0.363 z_erank=1.63 pred_erank=1.65
+  seed 8: train=11.1s value=0.6s diag=0.1s plan=2.2s pred_norm=1.0225 pellets=0.292 actfrac=0.0043 actvar=0.0045 v_imag=0.408 z_erank=2.27 pred_erank=2.41
+  seed 9: train=11.1s value=0.6s diag=0.1s plan=2.1s pred_norm=1.0232 pellets=0.542 actfrac=0.0073 actvar=0.0042 v_imag=0.358 z_erank=2.38 pred_erank=2.50
+wrote experiments/sadl_trial_v2/results.json
+
+=== summary (mean +/- std over seeds) ===
+[baseline]
+  pred_mse_1step                               0.2617 +/- 0.0274
+  copy_latent_mse_1step                        0.2363 +/- 0.0318
+  pred_norm_mse                                1.1119 +/- 0.0473
+  latent_value_cem_pellets_per_episode         0.3958 +/- 0.1062
+  latent_value_cem_mean_distance_px            15.9001 +/- 1.1228
+  action_explained_latent_variance_fraction    0.0098 +/- 0.0043
+  predictor_action_to_state_variance_ratio     0.0063 +/- 0.0021
+  value_real_corr                              0.5200 +/- 0.0702
+  value_imag1_corr                             0.2590 +/- 0.1027
+  z_effective_rank                             2.4021 +/- 0.6355
+  pred_z_effective_rank                        2.3513 +/- 0.6509
+[residual]
+  pred_mse_1step                               0.2670 +/- 0.0386
+  copy_latent_mse_1step                        0.2615 +/- 0.0385
+  pred_norm_mse                                1.0220 +/- 0.0250
+  latent_value_cem_pellets_per_episode         0.4375 +/- 0.2267
+  latent_value_cem_mean_distance_px            16.0143 +/- 1.4815
+  action_explained_latent_variance_fraction    0.0073 +/- 0.0028
+  predictor_action_to_state_variance_ratio     0.0043 +/- 0.0018
+  value_real_corr                              0.5079 +/- 0.0665
+  value_imag1_corr                             0.3693 +/- 0.0393
+  z_effective_rank                             1.9621 +/- 0.5421
+  pred_z_effective_rank                        2.1086 +/- 0.6176
+[sadl_residual]
+  pred_mse_1step                               0.2348 +/- 0.0242
+  copy_latent_mse_1step                        0.2290 +/- 0.0259
+  pred_norm_mse                                1.0266 +/- 0.0266
+  latent_value_cem_pellets_per_episode         0.4875 +/- 0.1390
+  latent_value_cem_mean_distance_px            15.5093 +/- 1.1136
+  action_explained_latent_variance_fraction    0.0076 +/- 0.0029
+  predictor_action_to_state_variance_ratio     0.0056 +/- 0.0017
+  value_real_corr                              0.5299 +/- 0.0614
+  value_imag1_corr                             0.3842 +/- 0.0388
+  z_effective_rank                             2.2582 +/- 0.5244
+  pred_z_effective_rank                        2.4138 +/- 0.6204
+
+gate A (baseline vs sadl_residual): {"improved_seeds": 10, "worsened_seeds": 0, "tied_seeds": 0, "mean_difference_improvement": 0.08526740937957267, "exact_one_sided_sign_flip_p": 0.0009765625, "stable_improvement": true}
+gate A planning: {"improved_seeds": 7, "worsened_seeds": 3, "tied_seeds": 0, "mean_difference_improvement": 0.09166666666666666, "exact_one_sided_sign_flip_p": 0.0751953125, "stable_improvement": false, "sadl_residual_mean_pellets_per_episode": 0.4875, "validity_floor_pass": false, "pass_including_floor": false}
+gate B (residual vs sadl_residual): {"improved_seeds": 4, "worsened_seeds": 6, "tied_seeds": 0, "mean_difference_improvement": -0.0046273929436868476, "exact_one_sided_sign_flip_p": 0.7314453125, "stable_improvement": false}
+gate B planning: {"improved_seeds": 6, "worsened_seeds": 4, "tied_seeds": 0, "mean_difference_improvement": 0.049999999999999996, "exact_one_sided_sign_flip_p": 0.2021484375, "stable_improvement": false, "sadl_residual_mean_pellets_per_episode": 0.4875, "validity_floor_pass": false, "pass_including_floor": false}
+decision: {'gate_A_pipeline_pass': True, 'gate_B_sadl_incremental_pass': False, 'verdict': 'ARCHITECTURE_ONLY', 'basis': 'baseline vs sadl_residual passed at least one primary gate, but residual vs sadl_residual did not; the gain is attributable to the residual architecture, not SADL'}
+consistency: {'file_hashes': {'experiments/sadl_compare/results.json': {'expected': '342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d', 'actual': '342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d', 'unchanged': True}, 'experiments/latent_planning/results.json': {'expected': '915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1', 'actual': '915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1', 'unchanged': True}, 'experiments/sadl_trial/results.json': {'expected': 'fc167d39781b9311afc690874389dad7093b39179948588f9dbdb581eb8e0750', 'actual': 'fc167d39781b9311afc690874389dad7093b39179948588f9dbdb581eb8e0750', 'unchanged': True}}, 'baseline_matches_latent_planning': {'compared': True, 'matched_seeds': 10, 'max_abs_metric_diff': 0.0, 'max_abs_per_episode_pellets_diff': 0.0, 'exact_match': True, 'note': 'read-only check that baseline reproduces frozen run'}, 'baseline_matches_sadl_trial': {'compared': True, 'matched_seeds': 10, 'max_abs_metric_diff': 0.0, 'max_abs_per_episode_pellets_diff': 0.0, 'exact_match': True, 'note': 'read-only check that baseline reproduces frozen run'}}

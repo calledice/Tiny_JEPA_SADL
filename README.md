@@ -238,6 +238,32 @@ within seed noise: one-step latent prediction MSE 0.2203 → 0.2210 (↓ desired
 planning 5.97 → 6.27 pellets/episode (↑ desired, 6/10 better; baseline 6.32) —
 representation-health changes are not passed off as task gains.
 
+### v2 insertion site: predictor action-residual channel
+
+A pre-registered 10-seed trial (`experiments/sadl_trial_v2/`) first showed the
+previous encoder + predictor-latent insertion point failed (`pred_norm_mse`
+1.1119 → 1.1635, 0/10 seeds better↑ desired for improvement↓; planning
+0.3958 → 0.4333, 6/10, below the 0.75 validity floor). The minimal correction:
+an opt-in residual predictor `z_next = z + delta` (`pred_residual=True`, same
+parameters and checkpoint keys) and SADL at the new site `(H_pred, delta)`
+with a scale-invariant `NormalizedSIGReg` demand (`pred_sadl_site="residual"`,
+`lambda_D=0.03`, `lambda_S=0.01`):
+
+```python
+model = train_on_data(frames, actions, shaped, pellet_xy, agent_xy,
+                      pred_residual=True, pred_sigreg_weight=0.03,
+                      pred_sadl_weight=0.01, pred_sadl_site="residual")
+```
+
+Result: `ARCHITECTURE_ONLY` (see `experiments/sadl_trial_v2/report.md`). The
+residual architecture reduces `pred_norm_mse` 1.1119 → 1.0220 (↓ desired,
+10/10 seeds, p=0.00098), but adding SADL at the new site gives no stable
+increment over the same-architecture control (`residual` 1.0220 vs
+`sadl_residual` 1.0266 ↓ desired; 4/10 better, p=0.73). Planning stays below
+its 0.75 floor (0.4375 → 0.4875 ↑ desired, 6/10, p=0.20). Residual-channel
+effective rank rises 8.72 → 12.22 (↑) and the bridge is active, but this
+representation-health change is not passed off as a task gain.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
