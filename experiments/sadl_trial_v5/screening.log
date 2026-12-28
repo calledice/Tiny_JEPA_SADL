@@ -1,0 +1,133 @@
+collecting training data: 64 x 32 (seed 12345)
+=== arm rollout: {'pred_residual': True, 'rollout_steps': 4} ===
+  [rollout] seed 109: train=13.0s value=0.5s diag=0.1s plan=2.0s pred_norm=1.0437 pellets=0.583 actfrac=0.0087 actvar=0.0036 v_imag=0.383 pred_erank=1.59
+  [rollout] seed 110: train=12.3s value=0.5s diag=0.0s plan=2.1s pred_norm=0.9761 pellets=0.250 actfrac=0.0028 actvar=0.0050 v_imag=0.253 pred_erank=1.20
+  [rollout] seed 111: train=11.7s value=0.6s diag=0.1s plan=2.0s pred_norm=1.0500 pellets=0.583 actfrac=0.0093 actvar=0.0061 v_imag=0.400 pred_erank=2.01
+=== arm rollout_action_aux_encoder_transition: {'pred_residual': True, 'rollout_steps': 4, 'action_aux': True, 'action_aux_weight': 0.1, 'action_aux_site': 'encoder_transition'} ===
+  [rollout_action_aux_encoder_transition] seed 109: train=13.2s value=0.6s diag=0.0s plan=2.1s pred_norm=1.0437 pellets=0.208 actfrac=0.0099 actvar=0.0039 v_imag=0.291 pred_erank=1.76 head_acc=0.406 head_loss=1.353
+  [rollout_action_aux_encoder_transition] seed 110: train=13.3s value=0.6s diag=0.1s plan=2.0s pred_norm=0.9793 pellets=0.667 actfrac=0.0034 actvar=0.0051 v_imag=0.363 pred_erank=1.28 head_acc=0.430 head_loss=1.337
+  [rollout_action_aux_encoder_transition] seed 111: train=14.1s value=0.6s diag=0.0s plan=2.1s pred_norm=1.1454 pellets=0.417 actfrac=0.0133 actvar=0.0066 v_imag=0.501 pred_erank=2.39 head_acc=0.445 head_loss=1.397
+=== arm rollout_action_aux_encoder_transition_sadl_residual: {'pred_residual': True, 'rollout_steps': 4, 'action_aux': True, 'action_aux_weight': 0.1, 'action_aux_site': 'encoder_transition', 'pred_sigreg_weight': 0.03, 'pred_sadl_weight': 0.01, 'pred_sadl_site': 'residual'} ===
+  [rollout_action_aux_encoder_transition_sadl_residual] seed 109: train=22.3s value=0.6s diag=0.0s plan=2.1s pred_norm=1.0576 pellets=0.333 actfrac=0.0102 actvar=0.0057 v_imag=0.392 pred_erank=2.27 head_acc=0.477 head_loss=1.342
+  [rollout_action_aux_encoder_transition_sadl_residual] seed 110: train=22.5s value=0.6s diag=0.0s plan=2.0s pred_norm=0.9896 pellets=0.667 actfrac=0.0054 actvar=0.0065 v_imag=0.321 pred_erank=1.29 head_acc=0.461 head_loss=1.335
+  [rollout_action_aux_encoder_transition_sadl_residual] seed 111: train=22.3s value=0.6s diag=0.1s plan=2.3s pred_norm=1.1163 pellets=0.458 actfrac=0.0109 actvar=0.0070 v_imag=0.466 pred_erank=2.37 head_acc=0.422 head_loss=1.397
+wrote experiments/sadl_trial_v5/screening.json
+
+=== screening summary (mean +/- std over seeds 109-111) ===
+[rollout]
+  pred_mse_1step                               0.2263 +/- 0.0372
+  copy_latent_mse_1step                        0.2221 +/- 0.0434
+  pred_norm_mse                                1.0233 +/- 0.0410
+  latent_value_cem_pellets_per_episode         0.4722 +/- 0.1925
+  action_explained_latent_variance_fraction    0.0070 +/- 0.0036
+  predictor_action_to_state_variance_ratio     0.0049 +/- 0.0013
+  value_real_corr                              0.5015 +/- 0.0890
+  value_imag1_corr                             0.3455 +/- 0.0804
+  z_effective_rank                             1.5234 +/- 0.3828
+  pred_z_effective_rank                        1.6016 +/- 0.4048
+  pred_h_effective_rank                        2.9802 +/- 1.3345
+  residual_delta_effective_rank                4.9193 +/- 1.1051
+[rollout_action_aux_encoder_transition]
+  pred_mse_1step                               0.2165 +/- 0.0294
+  copy_latent_mse_1step                        0.2072 +/- 0.0439
+  pred_norm_mse                                1.0561 +/- 0.0838
+  latent_value_cem_pellets_per_episode         0.4306 +/- 0.2295
+  action_explained_latent_variance_fraction    0.0089 +/- 0.0050
+  predictor_action_to_state_variance_ratio     0.0052 +/- 0.0014
+  value_real_corr                              0.5254 +/- 0.0909
+  value_imag1_corr                             0.3850 +/- 0.1069
+  z_effective_rank                             1.7363 +/- 0.5224
+  pred_z_effective_rank                        1.8098 +/- 0.5593
+  pred_h_effective_rank                        3.3266 +/- 1.5851
+  residual_delta_effective_rank                5.0919 +/- 0.8512
+[rollout_action_aux_encoder_transition_sadl_residual]
+  pred_mse_1step                               0.1931 +/- 0.0125
+  copy_latent_mse_1step                        0.1839 +/- 0.0220
+  pred_norm_mse                                1.0545 +/- 0.0634
+  latent_value_cem_pellets_per_episode         0.4861 +/- 0.1684
+  action_explained_latent_variance_fraction    0.0088 +/- 0.0030
+  predictor_action_to_state_variance_ratio     0.0064 +/- 0.0006
+  value_real_corr                              0.5052 +/- 0.0569
+  value_imag1_corr                             0.3932 +/- 0.0727
+  z_effective_rank                             1.9009 +/- 0.5636
+  pred_z_effective_rank                        1.9781 +/- 0.5951
+  pred_h_effective_rank                        8.3648 +/- 1.4292
+  residual_delta_effective_rank                6.8709 +/- 1.5878
+budget: {"max_seconds": 900.0, "exceeded": false, "completed_runs": 9, "planned_runs": 9, "completion_rate": 1.0, "failure_counts": {"none": 9, "training_error": 0, "evaluation_error": 0, "budget_exceeded": 0}, "complete": true, "wall_seconds": 169.04922819137573}
+integrity: {"historical_hashes": {"experiments/sadl_compare/results.json": {"expected": "342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d", "actual": "342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d", "unchanged": true}, "experiments/latent_planning/results.json": {"expected": "915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1", "actual": "915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1", "unchanged": true}, "experiments/sadl_trial/results.json": {"expected": "fc167d39781b9311afc690874389dad7093b39179948588f9dbdb581eb8e0750", "actual": "fc167d39781b9311afc690874389dad7093b39179948588f9dbdb581eb8e0750", "unchanged": true}, "experiments/sadl_trial_v2/results.json": {"expected": "b0b1a20e28eb9baf2311cd2fa32538cfb966fb7d88d90bd9e80f305364cbcb05", "actual": "b0b1a20e28eb9baf2311cd2fa32538cfb966fb7d88d90bd9e80f305364cbcb05", "unchanged": true}, "experiments/sadl_trial_v3/screening.json": {"expected": "f3f28a6acf0325081cda0b6845b126e9fe8b08aa4d33d011e1a216930f905d79", "actual": "f3f28a6acf0325081cda0b6845b126e9fe8b08aa4d33d011e1a216930f905d79", "unchanged": true}, "experiments/sadl_trial_v3/screening_protocol.md": {"expected": "047a057f101ce496d18f3e6e4b8ab72adf2b4f2d031519241515c423c835ed0d", "actual": "047a057f101ce496d18f3e6e4b8ab72adf2b4f2d031519241515c423c835ed0d", "unchanged": true}, "experiments/sadl_trial_v3/screening.log": {"expected": "dd28e111bcaa68c50512c3b9557cd7147863936581cb3a24a9a63a3204928fbf", "actual": "dd28e111bcaa68c50512c3b9557cd7147863936581cb3a24a9a63a3204928fbf", "unchanged": true}, "experiments/sadl_trial_v3/report.md": {"expected": "c3d15273d813d327c19907acc76dd074b964e7d6836a541e6797a38d6a90fe02", "actual": "c3d15273d813d327c19907acc76dd074b964e7d6836a541e6797a38d6a90fe02", "unchanged": true}, "experiments/sadl_trial_v4/screening.json": {"expected": "c82666b603da06d6e38b23092f8c91a3f0f45fc6458dff363396464ca84a619e", "actual": "c82666b603da06d6e38b23092f8c91a3f0f45fc6458dff363396464ca84a619e", "unchanged": true}, "experiments/sadl_trial_v4/screening_protocol.md": {"expected": "255b77127a9d95ef98fd9f19906a7c23daf1d12a3f038c22921a0c58b383a768", "actual": "255b77127a9d95ef98fd9f19906a7c23daf1d12a3f038c22921a0c58b383a768", "unchanged": true}, "experiments/sadl_trial_v4/screening.log": {"expected": "8a69ab80a89e8e4f330acfad0dadabe46c51d2917c330c6ffcdcde2ecf021859", "actual": "8a69ab80a89e8e4f330acfad0dadabe46c51d2917c330c6ffcdcde2ecf021859", "unchanged": true}, "experiments/sadl_trial_v4/report.md": {"expected": "483133754a15e22d6d31c9c7da8b89bc784766b65cfe514f70608eb9a5158437", "actual": "483133754a15e22d6d31c9c7da8b89bc784766b65cfe514f70608eb9a5158437", "unchanged": true}, "examples/sadl_v4_screen.py": {"expected": "ef5a7189491b3ddfd619abff2eae494f675963dbfb3ad6aa0133b33b0dd55b20", "actual": "ef5a7189491b3ddfd619abff2eae494f675963dbfb3ad6aa0133b33b0dd55b20", "unchanged": true}}}
+decision: {
+ "verdict": "NO_GO",
+ "status": "complete",
+ "G0_completion_and_integrity": true,
+ "G_aux_action_signal": false,
+ "G1_sadl_incremental": false,
+ "G1_route_P_prediction": false,
+ "G1_route_Q_planning": false,
+ "G2_pipeline_and_control_guards": false,
+ "G2_candidate_vs_rollout_non_inferior": false,
+ "G2_action_aux_control_vs_rollout_non_inferior": false,
+ "paired_3_seed": {
+  "seeds": [
+   109,
+   110,
+   111
+  ],
+  "imp_action_B_vs_A_seedwise": [
+   0.0011414194138303912,
+   0.0005744421589639614,
+   0.004051769662580917
+  ],
+  "imp_pred_C_vs_B_seedwise": [
+   -0.013912457012742907,
+   -0.010300455156264543,
+   0.029147287994093274
+  ],
+  "imp_plan_C_vs_B_seedwise": [
+   0.12499999999999997,
+   0.0,
+   0.04166666666666663
+  ],
+  "imp_pred_C_vs_A_seedwise": [
+   -0.013870788808802992,
+   -0.013498807868127849,
+   -0.06625593483672265
+  ],
+  "imp_plan_C_vs_A_seedwise": [
+   -0.25000000000000006,
+   0.41666666666666663,
+   -0.12500000000000006
+  ],
+  "imp_pred_B_vs_A_seedwise": [
+   4.1668203939915216e-05,
+   -0.003198352711863306,
+   -0.09540322283081593
+  ],
+  "imp_plan_B_vs_A_seedwise": [
+   -0.375,
+   0.41666666666666663,
+   -0.16666666666666669
+  ],
+  "mean_action_frac_B_vs_A": 0.00192254374512509,
+  "mean_action_frac_B": 0.008873642633607792,
+  "mean_action_frac_A": 0.0069510988884827025,
+  "mean_pred_C_vs_B": 0.0016447919416952745,
+  "mean_plan_C_vs_B": 0.05555555555555553,
+  "mean_pred_C_vs_A": -0.031208510504551163,
+  "mean_plan_C_vs_A": 0.01388888888888884,
+  "mean_pred_B_vs_A": -0.032853302446246437,
+  "mean_plan_B_vs_A": -0.041666666666666685,
+  "candidate_mean_pellets_per_episode": 0.4861111111111111,
+  "validity_floor": 0.75
+ },
+ "thresholds": {
+  "tol_pred": 0.02,
+  "tol_plan": 0.05,
+  "route_pred_delta_min": 0.02,
+  "route_plan_delta_min": 0.1,
+  "planning_validity_floor": 0.75,
+  "action_frac_delta_min": 0.01,
+  "action_frac_mean_min": 0.01,
+  "strict_eps": 1e-12
+ },
+ "basis": "pre-declared go criteria not met: G_aux action signal raised, G1 SADL incremental (Gate B precursor), G2 pipeline/control guard; do not run formal seeds"
+}

@@ -324,6 +324,20 @@ unchanged from v4 (golden parameter hashes in `tests/test_sadl_v2.py`).
 The head adds no model parameters or checkpoint keys and is unused at
 evaluation/planning time.
 
+Pre-declared 3-seed screening (`experiments/sadl_trial_v5/`, seeds 109–111)
+compared `rollout`, `rollout_action_aux_encoder_transition`, and
+`rollout_action_aux_encoder_transition_sadl_residual`. Result: **`NO_GO`** —
+the encoder-transition head raises `action_explained_latent_variance_fraction ↑`
+on 3/3 seeds (0.70% → 0.89%) but misses the pre-declared +1 percentage point
+delta and 1% mean bars (head accuracy ends at 41%–48%, CE 1.34–1.40), while
+`pred_norm_mse ↓` degrades against `rollout` (1.0233 → 1.0561, Δ −0.0329
+beyond the −0.02 non-inferiority tolerance) and `pellets/episode ↑` drops
+(0.4722 → 0.4306). Adding SADL at the residual site improves `pred_norm_mse ↓`
+on only 1/3 seeds (1.0561 → 1.0545, mean Δ +0.0016) and `pellets/episode ↑`
+to 0.4861 (2/3 strictly up, 1/3 flat; still below the 0.75 floor), so neither
+route gate nor the candidate-vs-rollout non-inferiority gate passes. No
+formal seeds 0–9 were run for v5.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
