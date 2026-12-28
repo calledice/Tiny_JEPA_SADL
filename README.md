@@ -399,6 +399,66 @@ Per the pre-declared branch, SADL integration
 iterations stop here and the next step is diagnosing the planning/value-head
 and prediction bottlenecks. No formal seeds 0–9 were run for v7.
 
+### Bottleneck decomposition diagnostic (v7 replay, seeds 115–117; NOT formal results)
+
+After the v7 `NO_GO`, `examples/sadl_bottleneck_diag.py` replayed the
+three frozen v7 arms on seeds 115–117 (deterministic: train-loss diff 0.0,
+6 latent-geometry metric diffs 0.0, planning pellets diff 0.0, per-episode
+pellets exact on 9/9 runs; all 30 historical sha256 hashes unchanged) and
+decomposed the planning failure without training any new variant or using
+new seeds. Protocol (written before running):
+`experiments/sadl_bottleneck_diag/protocol.md` (sha256
+`0dd7e78b507b8c3bbfa6cf185615f0c03e09fdd0bbe42ab211b7235183218d1d`);
+raw results: `experiments/sadl_bottleneck_diag/diagnostics.json`
+(`diagnostic_only: true`, sha256
+`fe22332f1a896970ec1f06d98c82ed7b38bfcb2be4cb03bb1cfa149b3f8a8a6e`);
+log: `diagnostics.log`; report: `experiments/sadl_bottleneck_diag/report.md`.
+
+Result: **dual primary bottlenecks — predictor failure + objective misalignment**
+(strict pooled `pellets/episode ↑` 0.4722±0.1804). Replacing only the predictor
+with true dynamics while keeping the same learned value head
+(`true_dyn_learned_value_cem`, oracle, not deployable) raises it to
+2.0185±0.4478 (4.28×; 9/9 paired seeds). Predictor evidence: h1
+`pred_norm_mse ↓` 1.0349–1.0720, `action_swap_gap_h ↑` 0.0074–0.0108 on h1,
+planning-state `pred_next_norm_mse_env ↓` 1.63–2.35,
+`argmax_agreement_vpred_vs_vtrue ↑` 0.155–0.168 (<0.20 chance), and
+`value_rollout_corr ↑` decay 0.43→~0 by h8 while `value_real_future_corr ↑`
+stays 0.55–0.58. Objective evidence: true-dynamics+true-nearness CEM only
+0.2917 pellets/episode vs true-reward CEM 1.4583 and true 1-step reward
+greedy 11.0000; `chosen_reward_when_any_rate ↑` 0.1558 (<0.20 random),
+`planner_reward_rate ↑` 0.0074 vs `oracle_any_reward_rate ↑` 0.0523.
+Value-head capacity/probes are not the main limit (real-next corr 0.54–0.57 vs
+strong probes 0.60–0.63; imag1 corr 0.42–0.43 below copy 0.44–0.48); CEM is a
+secondary amplifier (dense-nearness CEM 0.2917 > nearness greedy 0.0417, but
+sparse-reward CEM 1.4583 << reward greedy 11.0); the task is solvable.
+
+Historical gap: commit `a049e57` adds `action_swap`/`action_swap_acc` to
+`HISTORY_KEYS` in `examples/sadl_v2_compare.py` and
+`examples/sadl_trial_compare.py` with a test in `tests/test_sadl_v2.py`.
+The frozen v7 `experiments/sadl_trial_v7/screening.json` is not rewritten
+(sha256 remains
+`458e66552cef7c2292d5d2c8b17ed7d5257e5d3d023c0252d1815c358e5c2c9f`);
+old results are not backfilled.
+
+The report proposes **one** minimal next action, not implemented or run this
+round: expose the existing pre-action-trained `nets["reward"]` to the strict
+planner with corrected pre-action indexing and score
+`Σ R(z_t,a_t) + 1.0·Σ V(z_t)` (control arms `value_only`, `reward_only`,
+candidate `value_plus_reward`; fresh seeds 118–120; pre-registered gates in
+`report.md`). No formal seeds 0–9 were run; v7 `NO_GO` stands.
+
+Reproduce diagnostic (takes ~425 s):
+
+```bash
+/c/ProgramData/miniforge3/python examples/sadl_bottleneck_diag.py \
+  --out experiments/sadl_bottleneck_diag/diagnostics.json \
+  --overwrite --seeds 115,116,117 \
+  2>&1 | tee experiments/sadl_bottleneck_diag/diagnostics.log
+```
+
+Tests: `tests/test_sadl_bottleneck_diag.py` (9 tests) plus the related SADL/
+model/planning suites: 119 passed, 1 skipped.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
