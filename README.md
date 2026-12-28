@@ -522,6 +522,66 @@ Tests: `tests/test_planner_scoring_screen.py` (15 tests),
 `tests/test_planning_latent.py` (17 tests), plus existing SADL/model/planning
 suites.
 
+### Predictor-target screen (seeds 121–123; screening **`NO_GO`**, NOT formal results)
+
+Commit `d901bf7` added opt-in `pred_target="online_stop_grad"` alongside the
+default `pred_target="ema"` (default path bitwise unchanged, golden-tested;
+target forward is stop-grad, no new parameters/checkpoint keys) plus
+`tiny_jepa.train.latent_geometry_diagnostics` for online H/Z and EMA-target Z
+effective rank, top-eigen share, centered-energy fraction and RMS.
+
+Pre-registered protocol (`experiments/pred_target_screen/protocol.md`, sha256
+`e03332c38ac4bc375ea0fe61816133910c4db39e2e8a889c273f18c54838ac6c`) and
+script (`examples/pred_target_screen.py`, sha256
+`4cc41405c6102e2ffa5febc864f72525fc12d9243ba68e163184ea279c870fcb`) were
+committed before running seeds 121–123 (commits `ca63ca5`, `b071545`). Raw
+results: `experiments/pred_target_screen/screening.json` (sha256
+`baeb73342387ab1fde4bec284ab4f258f09c0de25b6cc2081412bba2b1870b86`,
+`screening_only: true`, `formal_results: false`) and `screening.log`; report:
+`experiments/pred_target_screen/report.md`.
+
+Result: **`NO_GO` (`predictor_gate_failed`)** — G0 passes (6/6 models, 6/6
+value heads, no errors/NaN/timeout, wall `77.1533 s ≤ 900 s`, strict
+value-only permission 6/6, 42/42 frozen hashes unchanged, protocol/script
+sha256 recorded), G_pred fails (8/20 sub-criteria), and G_plan was not
+evaluated because planning is skipped after a G_pred failure. No formal seeds
+0–9 were run and no threshold/hyper-parameter/arm was tuned.
+
+Paired seeds 121/122/123, A `ema` vs B `online_stop_grad` (mean ± sample std,
+directions in metric names):
+
+| metric | A `ema` | B `online_stop_grad` |
+|---|---:|---:|
+| `pred_norm_mse_h1 ↓` | `1.0669 ± 0.0865` | `1.0127 ± 0.0415` (3/3 lower, mean diff `0.0541 ≥ 0.05`: pass) |
+| `pred_norm_mse_h4 ↓` | `0.9812 ± 0.2873` | `0.9782 ± 0.1605` (only 1/3 lower, mean diff `0.0030 < 0.05`: fail) |
+| `action_swap_gap_h1 ↑` | `0.00549 ± 0.00320` | `0.00258 ± 0.00214` (0/3 higher, floor `0.02`: fail) |
+| `action_swap_gap_h4 ↑` | `0.00672 ± 0.00852` | `0.00283 ± 0.01602` (2/3 higher: fail) |
+| `value_rollout_corr_h1 ↑` | `0.3608 ± 0.0077` | `0.3374 ± 0.0647` (2/3 higher, floor `0.45`: fail) |
+| `value_rollout_corr_h4 ↑` | `0.0801 ± 0.0276` | `0.0162 ± 0.0117` (0/3 higher, floor `0.20`: fail) |
+| `online_z_effective_rank ↑` | `1.506 ± 0.471` | `1.589 ± 0.374` (floors/retention pass) |
+| `online_z_centered_energy_fraction ↑` | `0.7049 ± 0.1256` | `0.3816 ± 0.1669` (B seed 121 `0.1964 < 0.25` and retention 0/3: fail) |
+| `ema_z_centered_energy_fraction ↑` | `0.6991 ± 0.1252` | `0.3788 ± 0.1597` (B seed 121 `0.1946 < 0.25`: fail) |
+
+Planning results are absent by protocol (`arms.*.runs = []`,
+`planning_failure_counts.skipped_gate_failed = 6`, `G_plan_evaluated =
+false`); no `pellets_per_episode ↑` or `mean_distance_px ↓` was measured for
+seeds 121–123. `online_stop_grad` improved only h1 normalized prediction
+error marginally, with no h4/action-conditioning/value-on-rollout gain and a
+centered-energy geometry floor failure at seed 121; do not tune the same
+target or expand to formal seeds.
+
+Reproduce screening (deterministic; pure numpy; ~77 s):
+
+```bash
+/c/ProgramData/miniforge3/python examples/pred_target_screen.py \
+  --out experiments/pred_target_screen/screening.json \
+  2>&1 | tee experiments/pred_target_screen/screening.log
+```
+
+Tests: `tests/test_pred_target.py` (5 tests),
+`tests/test_pred_target_screen.py` (35 tests), plus existing
+SADL/model/planning/planner-scoring suites.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

@@ -1,0 +1,112 @@
+collecting training data: 64 x 32 (seed 12345)
+collecting held-out data: 16 x 32 (seed 54321); data_seconds=0.18
+=== training [ema] seed 121: {'pred_residual': True, 'rollout_steps': 4, 'pred_target': 'ema'} ===
+  [ema] seed 121: train=13.1s vh=0.55s perm=True h1_norm=1.0041 h4_norm=0.8138 gap1=0.0091 gap4=0.0155 vroll1=0.3597 vroll4=0.1097 z_erank=1.106 finite=True
+=== training [ema] seed 122: {'pred_residual': True, 'rollout_steps': 4, 'pred_target': 'ema'} ===
+  [ema] seed 122: train=12.3s vh=0.54s perm=True h1_norm=1.1655 h4_norm=1.3130 gap1=0.0044 gap4=0.0062 vroll1=0.3538 vroll4=0.0551 z_erank=1.387 finite=True
+=== training [ema] seed 123: {'pred_residual': True, 'rollout_steps': 4, 'pred_target': 'ema'} ===
+  [ema] seed 123: train=11.8s vh=0.55s perm=True h1_norm=1.0309 h4_norm=0.8167 gap1=0.0030 gap4=-0.0015 vroll1=0.3690 vroll4=0.0754 z_erank=2.026 finite=True
+=== training [online_stop_grad] seed 121: {'pred_residual': True, 'rollout_steps': 4, 'pred_target': 'online_stop_grad'} ===
+  [online_stop_grad] seed 121: train=11.8s vh=0.56s perm=True h1_norm=0.9938 h4_norm=0.8841 gap1=0.0047 gap4=0.0190 vroll1=0.3835 vroll4=0.0296 z_erank=1.255 finite=True
+=== training [online_stop_grad] seed 122: {'pred_residual': True, 'rollout_steps': 4, 'pred_target': 'online_stop_grad'} ===
+  [online_stop_grad] seed 122: train=11.3s vh=0.55s perm=True h1_norm=1.0603 h4_norm=1.1636 gap1=0.0027 gap4=-0.0130 vroll1=0.3653 vroll4=0.0084 z_erank=1.519 finite=True
+=== training [online_stop_grad] seed 123: {'pred_residual': True, 'rollout_steps': 4, 'pred_target': 'online_stop_grad'} ===
+  [online_stop_grad] seed 123: train=12.8s vh=0.56s perm=True h1_norm=0.9840 h4_norm=0.8870 gap1=0.0004 gap4=0.0025 vroll1=0.2634 vroll4=0.0106 z_erank=1.993 finite=True
+skipping planning: predictor_gate_failed (G_pred parts={'aligned_models_and_required_metrics_finite_6of6': True, 'pred_h1_norm_mse_strictly_down_3of3': True, 'pred_h1_mean_reduction_ge_0_05': True, 'pred_h4_norm_mse_strictly_down_3of3': False, 'pred_h4_mean_reduction_ge_0_05': False, 'action_gap_h1_strictly_up_3of3': False, 'action_gap_h1_mean_floor_ge_0_02': False, 'action_gap_h4_strictly_up_3of3': False, 'value_rollout_h1_corr_strictly_up_3of3': False, 'value_rollout_h1_mean_floor_ge_0_45': False, 'value_rollout_h4_corr_strictly_up_3of3': False, 'value_rollout_h4_mean_floor_ge_0_20': False, 'online_z_erank_floor_ge_1_0_both_arms_3of3': True, 'online_h_erank_floor_ge_1_0_both_arms_3of3': True, 'ema_z_erank_floor_ge_1_0_both_arms_3of3': True, 'online_z_centered_energy_floor_ge_0_25_both_arms_3of3': False, 'ema_z_centered_energy_floor_ge_0_25_both_arms_3of3': False, 'online_z_erank_retention_vs_ema_ge_0_75_3of3': True, 'online_z_centered_energy_retention_vs_ema_ge_0_75_3of3': False, 'online_z_rms_retention_vs_ema_ge_0_75_3of3': True})
+wrote experiments/pred_target_screen/screening.json
+
+=== predictor-target screening summary (mean +/- std over seeds 121-123) ===
+[ema] h1_norm=1.0668 h4_norm=0.9812 gap1=0.0055 gap4=0.0067 vroll1=0.3608 vroll4=0.0801 z_erank=1.506 ema_z_erank=1.506
+[online_stop_grad] h1_norm=1.0127 h4_norm=0.9782 gap1=0.0026 gap4=0.0028 vroll1=0.3374 vroll4=0.0162 z_erank=1.589 ema_z_erank=1.612
+[ema] (no completed planning runs)
+[online_stop_grad] (no completed planning runs)
+historical hashes all unchanged after run: True
+budget: {"max_seconds": 900.0, "wall_seconds": 77.15326452255249, "exceeded": false, "models_planned": 6, "models_completed": 6, "value_heads_planned": 6, "value_heads_completed": 6, "planned_runs": 6, "completed_runs": 0, "completion_rate": 0.0, "complete": false, "model_failure_counts": {"none": 0, "training_error": 0, "budget_exceeded": 0}, "value_head_failure_counts": {"none": 6, "value_head_error": 0, "budget_exceeded": 0, "skipped_model_failed": 0}, "planning_failure_counts": {"none": 0, "evaluation_error": 0, "budget_exceeded": 0, "skipped_gate_failed": 6, "skipped_model_failed": 0}}
+decision: {
+ "verdict": "NO_GO",
+ "status": "predictor_gate_failed",
+ "G0_completion_and_integrity": true,
+ "G_pred_predictor_and_geometry": false,
+ "G_plan_planning_improvement": false,
+ "G_plan_evaluated": false,
+ "failed_gates": [
+  "G_pred"
+ ],
+ "G0_parts": {
+  "models_completed_6of6": true,
+  "value_heads_completed_6of6": true,
+  "no_model_errors": true,
+  "no_nonfinite_values": true,
+  "historical_hashes_unchanged_before": true,
+  "historical_hashes_unchanged_after": true,
+  "strict_view_permission_check_passed": true,
+  "protocol_and_script_sha256_recorded": true,
+  "budget_not_exceeded": true,
+  "planning_completed_6of6_when_triggered": true
+ },
+ "G_pred_parts": {
+  "aligned_models_and_required_metrics_finite_6of6": true,
+  "pred_h1_norm_mse_strictly_down_3of3": true,
+  "pred_h1_mean_reduction_ge_0_05": true,
+  "pred_h4_norm_mse_strictly_down_3of3": false,
+  "pred_h4_mean_reduction_ge_0_05": false,
+  "action_gap_h1_strictly_up_3of3": false,
+  "action_gap_h1_mean_floor_ge_0_02": false,
+  "action_gap_h4_strictly_up_3of3": false,
+  "value_rollout_h1_corr_strictly_up_3of3": false,
+  "value_rollout_h1_mean_floor_ge_0_45": false,
+  "value_rollout_h4_corr_strictly_up_3of3": false,
+  "value_rollout_h4_mean_floor_ge_0_20": false,
+  "online_z_erank_floor_ge_1_0_both_arms_3of3": true,
+  "online_h_erank_floor_ge_1_0_both_arms_3of3": true,
+  "ema_z_erank_floor_ge_1_0_both_arms_3of3": true,
+  "online_z_centered_energy_floor_ge_0_25_both_arms_3of3": false,
+  "ema_z_centered_energy_floor_ge_0_25_both_arms_3of3": false,
+  "online_z_erank_retention_vs_ema_ge_0_75_3of3": true,
+  "online_z_centered_energy_retention_vs_ema_ge_0_75_3of3": false,
+  "online_z_rms_retention_vs_ema_ge_0_75_3of3": true
+ },
+ "G_plan_parts": {
+  "planning_completed_6of6": false,
+  "candidate_strictly_gt_baseline_3of3": false,
+  "mean_paired_diff_ge_0_25": false,
+  "candidate_mean_ge_0_75": false
+ },
+ "paired_3_seed": {
+  "seeds": [
+   121,
+   122,
+   123
+  ],
+  "evaluated": false,
+  "pellets_A_ema": [],
+  "pellets_B_online_stop_grad": [],
+  "diffs_B_minus_A": [],
+  "predictor_gate": {
+   "passed": false,
+   "parts": {
+    "aligned_models_and_required_metrics_finite_6of6": true,
+    "pred_h1_norm_mse_strictly_down_3of3": true,
+    "pred_h1_mean_reduction_ge_0_05": true,
+    "pred_h4_norm_mse_strictly_down_3of3": false,
+    "pred_h4_mean_reduction_ge_0_05": false,
+    "action_gap_h1_strictly_up_3of3": false,
+    "action_gap_h1_mean_floor_ge_0_02": false,
+    "action_gap_h4_strictly_up_3of3": false,
+    "value_rollout_h1_corr_strictly_up_3of3": false,
+    "value_rollout_h1_mean_floor_ge_0_45": false,
+    "value_rollout_h4_corr_strictly_up_3of3": false,
+    "value_rollout_h4_mean_floor_ge_0_20": false,
+    "online_z_erank_floor_ge_1_0_both_arms_3of3": true,
+    "online_h_erank_floor_ge_1_0_both_arms_3of3": true,
+    "ema_z_erank_floor_ge_1_0_both_arms_3of3": true,
+    "online_z_centered_energy_floor_ge_0_25_both_arms_3of3": false,
+    "ema_z_centered_energy_floor_ge_0_25_both_arms_3of3": false,
+    "online_z_erank_retention_vs_ema_ge_0_75_3of3": true,
+    "online_z_centered_energy_retention_vs_ema_ge_0_75_3of3": false,
+    "online_z_rms_retention_vs_ema_ge_0_75_3of3": true
+   }
+  }
+ },
+ "basis": "G_pred failed: online_stop_grad did not satisfy the pre-declared h1/h4 prediction, action-conditioned gap, value-on-rollout correlation and non-collapse geometry criteria vs ema; planning controls were NOT run per protocol; NO_GO; do not tune and do not expand to formal seeds"
+}
