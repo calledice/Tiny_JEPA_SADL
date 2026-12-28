@@ -33,7 +33,7 @@ import numpy as np
 from .model import TinyJEPA, to_patches, one_hot, CANVAS, N_ACTIONS
 from .nn import MLP, Linear, Adam
 from .sigreg import SIGReg, NormalizedSIGReg
-from .sadl import SADLRegularizer
+from .sadl import SADLRegularizer, effective_rank
 
 
 def _cross_entropy_loss_and_grad(logits, targets):
@@ -136,8 +136,80 @@ def _pellet_weight_mask(pellet_xy, sigma=4.0, boost=6.0):
     return np.repeat(p.mean(axis=2), 64, axis=1).astype(np.float32)
 
 
+def latent_geometry_diagnostics(model, frames, target_encoder=None):
+    """Online/EMA latent geometry and effective-rank/collapse diagnostics.
+
+    ``frames`` is an ``(N, 32, 32)`` array.  Returns effective rank, top
+    eigenvalue share, centered energy fraction and RMS for the online
+    encoder's hidden representation H and output Z (using the same definitions
+    as ``tiny_jepa.sadl.effective_rank``).  When ``target_encoder`` is given
+    (for example a trainer's EMA ``enc_tgt`` network), also reports the same
+    geometry for its Z latents and the online-vs-EMA Z MSE/cosine/RMS ratio.
+    A constant/collapsed latent yields effective rank 0 and centered energy
+    0, so representation collapse is visible independently of prediction MSE.
+    """
+    frames = np.asarray(frames, dtype=np.float32)
+    if frames.ndim != 3 or frames.shape[1:] != (CANVAS, CANVAS):
+        raise ValueError(
+            f"frames must have shape (N,{CANVAS},{CANVAS}), got {frames.shape}")
+    if frames.shape[0] < 2:
+        raise ValueError("frames requires at least two samples")
+    h, z = model.encode_with_hidden_batch(frames)
+    h = np.asarray(h, dtype=np.float64)
+    z = np.asarray(z, dtype=np.float64)
+    h_stats = effective_rank(h)
+    z_stats = effective_rank(z)
+    out = {
+        "online_h_effective_rank": float(h_stats["effective_rank"]),
+        "online_h_top_eigen_share": float(h_stats["top_eigen_share"]),
+        "online_h_centered_energy_fraction": float(
+            h_stats["centered_energy_fraction"]),
+        "online_z_effective_rank": float(z_stats["effective_rank"]),
+        "online_z_top_eigen_share": float(z_stats["top_eigen_share"]),
+        "online_z_centered_energy_fraction": float(
+            z_stats["centered_energy_fraction"]),
+        "online_h_rms": float(np.sqrt(np.mean(h * h))),
+        "online_z_rms": float(np.sqrt(np.mean(z * z))),
+        "online_z_mean_norm": float(
+            np.mean(np.linalg.norm(z, axis=1))),
+    }
+    if target_encoder is not None:
+        ze = np.asarray(
+            target_encoder.forward(to_patches(frames)), dtype=np.float64)
+        e_stats = effective_rank(ze)
+        z_rms = float(np.sqrt(np.mean(z * z)))
+        e_rms = float(np.sqrt(np.mean(ze * ze)))
+        denom = (np.linalg.norm(z, axis=1) * np.linalg.norm(ze, axis=1)
+                 + 1e-12)
+        out.update({
+            "ema_z_effective_rank": float(e_stats["effective_rank"]),
+            "ema_z_top_eigen_share": float(e_stats["top_eigen_share"]),
+            "ema_z_centered_energy_fraction": float(
+                e_stats["centered_energy_fraction"]),
+            "ema_z_rms": e_rms,
+            "online_ema_z_mse": float(np.mean((z - ze) ** 2)),
+            "online_ema_z_cosine": float(np.mean(
+                np.sum(z * ze, axis=1) / denom)),
+            "online_ema_z_rms_ratio": float(
+                z_rms / (e_rms + 1e-12)),
+        })
+    return out
+
+
 class _Trainer:
-    """Owns the EMA target encoder, optimizer, and one training step."""
+    """Owns the target encoder, optimizer, and one training step.
+
+    ``pred_target`` selects the stop-grad prediction target:
+
+    * ``"ema"`` (default, original behaviour): ``enc_tgt`` is initialised as
+      a copy of the online encoder and updated each step by EMA
+      (``ema=0.99``).  It is never differentiated.
+    * ``"online_stop_grad"`` (opt-in): the prediction target is the current
+      online encoder's output on the target frame, read as a constant.  The
+      prediction side (predictor parameters and the online encoder context
+      z_t / rollout start state) still receives gradients; the target-side
+      forward pass receives none.  No parameters or checkpoint keys change.
+    """
 
     def __init__(self, model, lr=3e-4, ema=0.99,
                  sigreg_weight=0.0, sigreg_m=128, sigreg_seed=0,
@@ -150,9 +222,14 @@ class _Trainer:
                  action_aux=False, action_aux_weight=0.1,
                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                  pred_action_swap=False, action_swap_weight=0.1,
-                 action_swap_tau=1.0):
+                 action_swap_tau=1.0, pred_target="ema"):
         self.model = model
         self.ema = ema
+        if pred_target not in ("ema", "online_stop_grad"):
+            raise ValueError(
+                "pred_target must be 'ema' or 'online_stop_grad', "
+                f"got {pred_target!r}")
+        self.pred_target = pred_target
         self.reward_weight = float(reward_weight)
         self.dec_weight = float(dec_weight)
         self.variance_weight = float(variance_weight)
@@ -390,6 +467,20 @@ class _Trainer:
             l.gb[:] = sb + ab
         return loss, g_z, acc_cls
 
+    def _predictor_target(self, frames):
+        """Return stop-grad (B,D) prediction targets for frames (B,32,32).
+
+        ``"ema"`` reads ``self.enc_tgt`` (default, unchanged).
+        ``"online_stop_grad"`` reads the online encoder on the target frames
+        and treats the result as a constant: callers only use the returned
+        values in the MSE loss and never backpropagate through this forward
+        pass, so the target-side encoder weights receive zero gradient.
+        """
+        patches = to_patches(frames)
+        if self.pred_target == "online_stop_grad":
+            return self.model.nets["enc"].forward(patches)
+        return self.enc_tgt.forward(patches)
+
     def _sync_target(self, hard=False):
         for l, lt in zip(self.model.nets["enc"].layers, self.enc_tgt.layers):
             if hard:
@@ -437,9 +528,11 @@ class _Trainer:
                           if head is not None else None)
         head_acc = ([np.zeros_like(head.W), np.zeros_like(head.b)]
                     if head is not None else None)
-        # stop-grad targets: EMA encoder on true future frames
-        zt = self.enc_tgt.forward(
-            to_patches(fn_seq.reshape(-1, CANVAS, CANVAS))).reshape(B, H, D)
+        # stop-grad targets on true future frames: EMA encoder by default,
+        # or the online encoder as a constant when pred_target is
+        # "online_stop_grad".
+        zt = self._predictor_target(
+            fn_seq.reshape(-1, CANVAS, CANVAS)).reshape(B, H, D)
         # save the single-step predictor grads (Linear.backward overwrites)
         saved = [(l.gW.copy(), l.gb.copy()) for l in pred.layers]
         # forward unroll, caching activations per step
@@ -543,7 +636,9 @@ class _Trainer:
             pred_h, pred_z = None, m.nets["pred"].forward(pa)
         pred_geom_z = (pred_delta
                        if self.pred_sadl_site == "residual" else pred_z)
-        zt = self.enc_tgt.forward(to_patches(fn))  # stop-grad target
+        # stop-grad prediction target (EMA encoder by default; online
+        # encoder as a constant when pred_target='online_stop_grad').
+        zt = self._predictor_target(fn)
         diff = pred_z - zt
         loss_pred = float(np.mean(diff ** 2))
         g = (2.0 * diff / diff.size)
@@ -599,8 +694,12 @@ class _Trainer:
         # applied in the rollout branch).
         loss_action_swap, g_swap_z, action_swap_acc = 0.0, None, 0.0
         if self.pred_action_swap:
+            # Keep action_swap's pre-existing EMA-target semantics even if
+            # pred_target is switched for the main predictor MSE.
+            swap_zt = (zt if self.pred_target == "ema"
+                       else self.enc_tgt.forward(to_patches(fn)))
             loss_action_swap, g_swap_z, action_swap_acc = \
-                self._action_swap_loss(z, fa, zt, scale=1.0)
+                self._action_swap_loss(z, fa, swap_zt, scale=1.0)
         # ---- multi-step rollout branch (opt-in): train the predictor on
         # its own unrolled futures so imagined rollouts stay goal-directed.
         # seq = (fa_seq (B,H), fn_seq (B,H,32,32)); starts from z above.
@@ -864,7 +963,8 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                   action_aux=False, action_aux_weight=0.1,
                   action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                   pred_action_swap=False, action_swap_weight=0.1,
-                  action_swap_tau=1.0):
+                  action_swap_tau=1.0, pred_target="ema",
+                  trainer_out=None):
     rng = np.random.default_rng(seed)
     trainer = _Trainer(model, lr=lr, sigreg_weight=sigreg_weight,
                        sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
@@ -886,7 +986,11 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                        action_aux_stop_grad_z_t=action_aux_stop_grad_z_t,
                        pred_action_swap=pred_action_swap,
                        action_swap_weight=action_swap_weight,
-                       action_swap_tau=action_swap_tau)
+                       action_swap_tau=action_swap_tau,
+                       pred_target=pred_target)
+    if trainer_out is not None:
+        # Opt-in diagnostics hook: default None leaves all calls unchanged.
+        trainer_out["trainer"] = trainer
     t0 = time.time()
     for step in range(1, steps + 1):
         d = data_fn(rng)  # fresh data every step: no memorization possible
@@ -922,7 +1026,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  variance_weight=1.0, action_aux=False,
                  action_aux_weight=0.1, action_aux_site="h_pred",
                  action_aux_stop_grad_z_t=False, pred_action_swap=False,
-                 action_swap_weight=0.1, action_swap_tau=1.0):
+                 action_swap_weight=0.1, action_swap_tau=1.0,
+                 pred_target="ema", trainer_out=None):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -986,6 +1091,20 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     encoder and not the rollout branch).  No new parameters or checkpoint
     keys; the default keeps every existing path bitwise unchanged.
 
+    pred_target selects the predictor MSE target (default ``"ema"`` keeps
+    the original path bitwise unchanged): ``"ema"`` uses the EMA target
+    encoder ``enc_tgt`` (stop-grad, fully detached); ``"online_stop_grad"``
+    (opt-in) uses the current online encoder on the target frame as a
+    constant (stop-grad).  With ``"online_stop_grad"`` the predictor
+    parameters and the online encoder's prediction side (context z_t and,
+    when enabled, the rollout start state) receive gradients, while the
+    target-side encoder forward pass receives none; ``enc_tgt`` is not used
+    by the predictor MSE in that mode (it stays available for action_swap
+    and is still EMA-updated).  No model parameters or checkpoint keys
+    change.  ``trainer_out`` (default None) may be a dict; for diagnostics
+    the live ``_Trainer`` is stored under key ``"trainer"`` (giving access
+    to e.g. the EMA target encoder) without changing training.
+
     If ``history`` is a list, one diagnostics dictionary is appended per
     training step.
 
@@ -1021,7 +1140,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                          action_aux_stop_grad_z_t=action_aux_stop_grad_z_t,
                          pred_action_swap=pred_action_swap,
                          action_swap_weight=action_swap_weight,
-                         action_swap_tau=action_swap_tau)
+                         action_swap_tau=action_swap_tau,
+                         pred_target=pred_target, trainer_out=trainer_out)
 
 
 def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
@@ -1037,7 +1157,7 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   action_aux=False, action_aux_weight=0.1,
                   action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                   pred_action_swap=False, action_swap_weight=0.1,
-                  action_swap_tau=1.0):
+                  action_swap_tau=1.0, pred_target="ema", trainer_out=None):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -1064,6 +1184,14 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     ``action_swap_tau`` default 1.0): gradient enters the predictor and the
     online encoder z_t only, never the EMA target encoder or the rollout
     branch, and adds no parameters or checkpoint keys.
+
+    ``pred_target="ema"`` (default) preserves the original EMA-target
+    predictor MSE bitwise; ``pred_target="online_stop_grad"`` (opt-in) uses
+    the online encoder on the target frames as a stop-grad constant for both
+    the single-step and rollout prediction targets.  Predictor parameters and
+    the online encoder prediction side receive gradients; target-side weights
+    receive none.  No parameters/checkpoint keys change; ``trainer_out`` is
+    an optional diagnostics hook (default None leaves behaviour unchanged).
     """
     frames = np.asarray(frames, dtype=np.float32)
     actions = np.asarray(actions, dtype=int)
@@ -1101,4 +1229,5 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                          action_aux_stop_grad_z_t=action_aux_stop_grad_z_t,
                          pred_action_swap=pred_action_swap,
                          action_swap_weight=action_swap_weight,
-                         action_swap_tau=action_swap_tau)
+                         action_swap_tau=action_swap_tau,
+                         pred_target=pred_target, trainer_out=trainer_out)
