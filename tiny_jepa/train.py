@@ -142,6 +142,11 @@ class _Trainer:
         weights are enabled the same demand/SADL terms are applied at every
         imagined step's (H_pred, Z_pred) site; otherwise the last two return
         values are 0.0.
+
+        All three returned losses are averaged over the H steps and every
+        gradient returned or merged into the predictor layers is scaled by
+        the same 1/H (and the MSE part by ``rollout_weight``), so the gradient
+        is exactly the gradient of the scalar loss that ``step`` adds.
         """
         m = self.model
         pred = m.nets["pred"]
@@ -173,17 +178,22 @@ class _Trainer:
             caches.append([c.copy() for c in pred._cache])
             # Linear.backward reads layer.x for gW: must save/restore too
             xs.append([l.x.copy() for l in pred.layers])
-        # backward through time
+        # backward through time; the scalar loss is the mean over the H
+        # steps, so all gradient terms carry 1/H as well.  The MSE term also
+        # carries rollout_weight (matching ``step``'s rollout_weight *
+        # loss_roll); geometry terms are weighted only by their own lambdas.
         acc = [(np.zeros_like(l.gW), np.zeros_like(l.gb)) for l in pred.layers]
         loss, gz_next, decay = 0.0, None, 1.0
         geom_sig_loss, geom_sadl_loss = 0.0, 0.0
+        inv_H = 1.0 / H
         for k in reversed(range(H)):
             pred._cache = caches[k]
             for l, x in zip(pred.layers, xs[k]):
                 l.x = x
             diff = z_hats[k] - zt[:, k]
-            loss += decay * float(np.mean(diff ** 2))
-            g = (2.0 * diff / diff.size) * decay
+            step_w = decay * inv_H
+            loss += step_w * float(np.mean(diff ** 2))
+            g = (2.0 * diff / diff.size) * step_w * self.rollout_weight
             grad_h_site = None
             if pred_geom:
                 geom_z_k = (delta_hats[k]
@@ -192,13 +202,13 @@ class _Trainer:
                 if (self.pred_sigreg_weight > 0
                         and self.pred_demand is not None):
                     lsig_k, gsig_k = self.pred_demand.loss_and_grad(geom_z_k)
-                    geom_sig_loss += lsig_k
-                    g = g + self.pred_sigreg_weight * gsig_k
+                    geom_sig_loss += lsig_k * inv_H
+                    g = g + (self.pred_sigreg_weight * inv_H) * gsig_k
                 if self.pred_sadl is not None:
                     lsadl_k, grad_h_k, _ = self.pred_sadl.loss_and_grad(
                         h_hats[k], geom_z_k)
-                    geom_sadl_loss += lsadl_k
-                    grad_h_site = self.pred_sadl_weight * grad_h_k
+                    geom_sadl_loss += lsadl_k * inv_H
+                    grad_h_site = (self.pred_sadl_weight * inv_H) * grad_h_k
             if gz_next is not None:
                 g = g + gz_next
             if pred_geom:
@@ -214,7 +224,7 @@ class _Trainer:
         for (sW, sb), (aW, ab), l in zip(saved, acc, pred.layers):
             l.gW[:] = sW + aW
             l.gb[:] = sb + ab
-        return loss / H, gz_next, geom_sig_loss / H, geom_sadl_loss / H
+        return loss, gz_next, geom_sig_loss, geom_sadl_loss
 
     def step(self, ft, fa, fn, shaped, rft, rfa, rshaped, pellet_xy,
              agent_xy, aux_weight=1.0, seq=None):
@@ -336,7 +346,9 @@ class _Trainer:
         if g_sig is not None:
             g_enc = g_enc + self.sigreg_weight * g_sig
         if g_roll_z0 is not None:
-            g_enc = g_enc + self.rollout_weight * g_roll_z0
+            # _rollout_branch already applies 1/H and rollout_weight (to the
+            # MSE part only, matching the loss assembled below).
+            g_enc = g_enc + g_roll_z0
         m.nets["enc"].backward_from_sites(g_enc, g_sadl_h)
         for l, (gw, gb) in zip(m.nets["enc"].layers, saved):
             l.gW += gw

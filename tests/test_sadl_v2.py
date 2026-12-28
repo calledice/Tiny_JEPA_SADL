@@ -8,9 +8,12 @@ Covers:
   * TinyJEPA(pred_residual=True): prediction/imagination parity, checkpoint
     roundtrip, unchanged parameter shapes/keys, unchanged default model.
   * Trainer: residual-site SADL validation, finite stats and unchanged
-    parameter count; rollout BPTT skip gradient vs finite differences.
+    parameter count; rollout BPTT skip gradient vs finite differences;
+    rollout loss/gradient 1/H and rollout_weight scaling consistency;
+    rollout-off paths bitwise unchanged.
 """
 
+import hashlib
 import os
 import tempfile
 
@@ -18,7 +21,7 @@ import numpy as np
 import pytest
 
 from tiny_jepa import TinyJEPA
-from tiny_jepa.model import one_hot
+from tiny_jepa.model import one_hot, to_patches
 from tiny_jepa.nn import MLP, ResidualMLP
 from tiny_jepa.planning_latent import imagine_batch as planner_imagine_batch
 from tiny_jepa.sigreg import NormalizedSIGReg, SIGReg
@@ -41,6 +44,16 @@ def _param_count(model):
         for p, _ in model.nets[name].params_and_grads():
             total += int(p.size)
     return total
+
+
+def _param_hash(model):
+    h = hashlib.sha256()
+    for name in ("enc", "pred", "reward", "dec", "pellet", "agenth"):
+        params = model.nets[name].parameters()
+        for key in sorted(params):
+            h.update(key.encode())
+            h.update(np.ascontiguousarray(params[key]).tobytes())
+    return h.hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -260,32 +273,47 @@ def test_train_on_data_residual_site_smoke_and_keys():
     assert list(hist[-1].keys())[-1] == "roll"
 
 
-def test_rollout_branch_residual_skip_gradient_matches_finite_differences():
-    model = TinyJEPA(latent_dim=8, n_actions=5, seed=1, pred_residual=True)
-    trainer = _Trainer(
-        model, pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
-        pred_sadl_site="residual", rollout_steps=2)
-    rng = np.random.default_rng(6)
-    z0 = rng.normal(size=(4, 8)).astype(np.float32)
-    fa_seq = rng.integers(0, 5, size=(4, 2))
-    fn_seq = rng.random((4, 2, 32, 32), dtype=np.float32)
+def test_rollout_branch_loss_and_gradients_share_h_and_weight_scaling():
+    """Returned loss is the H-step mean; gz0 and the predictor grads must be
+    the gradient of exactly ``rollout_weight * loss`` (no hidden H factor)."""
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3)
+    rollout_weight = 0.7
+    trainer = _Trainer(model, rollout_steps=3, rollout_weight=rollout_weight)
+    rng = np.random.default_rng(11)
+    z0 = rng.normal(size=(5, 6)).astype(np.float32)
+    fa_seq = rng.integers(0, 5, size=(5, 3))
+    fn_seq = rng.random((5, 3, 32, 32), dtype=np.float32)
+    pred = model.nets["pred"]
+    H = fa_seq.shape[1]
 
+    # Independent forward pass: decayed mean of per-step MSE over H steps.
+    # The existing backward loop starts decay at 1.0 for the last step, so
+    # step k carries 0.9 ** (H - 1 - k); this fix does not alter that order.
+    zt = trainer.enc_tgt.forward(
+        to_patches(fn_seq.reshape(-1, 32, 32))).reshape(5, H, 6)
+    z = z0
+    expected_loss = 0.0
+    for k in range(H):
+        pa = np.concatenate([z, one_hot(fa_seq[:, k], 5)], axis=1)
+        z = pred.forward(pa)
+        expected_loss += (0.9 ** (H - 1 - k)) * float(
+            np.mean((z - zt[:, k]) ** 2)) / H
+
+    def zero_grads():
+        for layer in pred.layers:
+            layer.gW[:] = 0.0
+            layer.gb[:] = 0.0
+
+    zero_grads()
     loss, gz0, sig_loss, sadl_loss = trainer._rollout_branch(
         z0, fa_seq, fn_seq)
-    assert np.isfinite(loss) and np.isfinite(sig_loss)
-    assert np.isfinite(sadl_loss) and np.all(np.isfinite(gz0))
-
-    # _rollout_branch returns the MSE loss averaged over H steps but its
-    # gradients correspond to the summed step objective plus the geometry
-    # terms (weighted separately in step()); finite-difference the full
-    # un-averaged objective H * (mse + w_sig * sig + w_sadl * sadl).
-    H = fa_seq.shape[1]
-    w_sig = trainer.pred_sigreg_weight
-    w_sadl = trainer.pred_sadl_weight
+    assert sig_loss == 0.0 and sadl_loss == 0.0
+    assert loss == pytest.approx(expected_loss, rel=1e-5, abs=1e-6)
 
     def objective(x):
-        l, _, ls, la = trainer._rollout_branch(x, fa_seq, fn_seq)
-        return H * (l + w_sig * ls + w_sadl * la)
+        zero_grads()
+        l, _, _, _ = trainer._rollout_branch(x, fa_seq, fn_seq)
+        return rollout_weight * l
 
     eps = 1e-3
     num = np.zeros_like(gz0)
@@ -299,3 +327,101 @@ def test_rollout_branch_residual_skip_gradient_matches_finite_differences():
             z0[i, j] = orig
             num[i, j] = (lp - lm) / (2 * eps)
     np.testing.assert_allclose(gz0, num, rtol=3e-2, atol=3e-3)
+
+    # Predictor weight grads (saved was zeroed, so layer.gW is rollout grad).
+    saved_gW = [layer.gW.copy() for layer in pred.layers]
+    checks = ((0, 0, 0), (len(pred.layers) - 1, 1, 2))
+    for li, i, j in checks:
+        W = pred.layers[li].W
+        orig = W[i, j]
+        W[i, j] = orig + eps
+        lp = objective(z0)
+        W[i, j] = orig - eps
+        lm = objective(z0)
+        W[i, j] = orig
+        num_w = (lp - lm) / (2 * eps)
+        assert abs(saved_gW[li][i, j] - num_w) <= 3e-2 * abs(num_w) + 3e-3
+
+
+def test_rollout_branch_residual_skip_gradient_matches_finite_differences():
+    model = TinyJEPA(latent_dim=8, n_actions=5, seed=1, pred_residual=True)
+    trainer = _Trainer(
+        model, pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", rollout_steps=2, rollout_weight=0.5)
+    rng = np.random.default_rng(6)
+    z0 = rng.normal(size=(4, 8)).astype(np.float32)
+    fa_seq = rng.integers(0, 5, size=(4, 2))
+    fn_seq = rng.random((4, 2, 32, 32), dtype=np.float32)
+    pred = model.nets["pred"]
+
+    def zero_grads():
+        for layer in pred.layers:
+            layer.gW[:] = 0.0
+            layer.gb[:] = 0.0
+
+    zero_grads()
+    loss, gz0, sig_loss, sadl_loss = trainer._rollout_branch(
+        z0, fa_seq, fn_seq)
+    assert np.isfinite(loss) and np.isfinite(sig_loss)
+    assert np.isfinite(sadl_loss) and np.all(np.isfinite(gz0))
+    saved_gW = [layer.gW.copy() for layer in pred.layers]
+
+    # Returned losses are H-averaged; the scalar loss added by step() for the
+    # rollout branch is rollout_weight * loss + w_sig * sig + w_sadl * sadl
+    # (geometry terms are not multiplied by rollout_weight).
+    w_sig = trainer.pred_sigreg_weight
+    w_sadl = trainer.pred_sadl_weight
+    w_roll = trainer.rollout_weight
+
+    def objective(x):
+        zero_grads()
+        l, _, ls, la = trainer._rollout_branch(x, fa_seq, fn_seq)
+        return w_roll * l + w_sig * ls + w_sadl * la
+
+    eps = 1e-3
+    num = np.zeros_like(gz0)
+    for i in range(z0.shape[0]):
+        for j in range(z0.shape[1]):
+            orig = z0[i, j]
+            z0[i, j] = orig + eps
+            lp = objective(z0)
+            z0[i, j] = orig - eps
+            lm = objective(z0)
+            z0[i, j] = orig
+            num[i, j] = (lp - lm) / (2 * eps)
+    np.testing.assert_allclose(gz0, num, rtol=3e-2, atol=3e-3)
+
+    # Predictor weight gradient through the residual skip + site grads.
+    for li, i, j in ((0, 0, 0), (len(pred.layers) - 1, 1, 2)):
+        W = pred.layers[li].W
+        orig = W[i, j]
+        W[i, j] = orig + eps
+        lp = objective(z0)
+        W[i, j] = orig - eps
+        lm = objective(z0)
+        W[i, j] = orig
+        num_w = (lp - lm) / (2 * eps)
+        assert abs(saved_gW[li][i, j] - num_w) <= 3e-2 * abs(num_w) + 3e-3
+
+
+def test_rollout_off_paths_bitwise_unchanged():
+    """Golden parameter hashes captured at HEAD 7d561b1 (before the rollout
+    scaling fix): rollout_steps=0 default and residual+residual-site SADL
+    paths must stay bitwise identical."""
+    rng = np.random.default_rng(123)
+    frames = rng.random((10, 7, 32, 32), dtype=np.float32)
+    actions = rng.integers(0, 5, size=(10, 6))
+    shaped = np.zeros((10, 6), dtype=np.float32)
+    shaped[:, 0] = 1.0
+    zeros = np.zeros((10, 7, 2), dtype=np.float32)
+    common = dict(pellet_xy=zeros, agent_xy=zeros, steps=6, batch=16,
+                  seed=0, log_every=0)
+    default = train_on_data(frames, actions, shaped, **common)
+    assert _param_hash(default) == (
+        "13851156cd7a86ec15d0ed1407b22e5eb50dfd515422fbd605d2b00f08b1f283")
+    resid = train_on_data(
+        frames, actions, shaped, pred_residual=True,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", **common)
+    assert _param_hash(resid) == (
+        "099f05120ad694b656cd2e5cd46415169652d99e2865f420657600da6e379e2f")
