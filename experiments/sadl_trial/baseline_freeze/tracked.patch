@@ -1,0 +1,468 @@
+diff --git a/README.md b/README.md
+index fc94bf0..cdc8aee 100644
+--- a/README.md
++++ b/README.md
+@@ -196,6 +196,48 @@ stays pure-numpy, zero required dependencies.
+ greedy planner" to "teach it object permanence." The leaderboard is empty.
+ Your move.
+ 
++## SADL bridge — explicit H/Z sites and one-sided supply regularization
++
++The encoder is split explicitly into **H** (post-ReLU final hidden activation,
++`hidden_dim=64`) and **Z** (final linear projection, `latent_dim=32`):
++
++```python
++h, z = model.encode_with_hidden_batch(frames)   # same forward pass as encode_batch
++# training: one-sided gradient at H never touches the output projection's
++# ordinary gradients; no new parameters, checkpoint format unchanged
++```
++
++`tiny_jepa/sadl.py` implements the SADL supply bridge (`SADLRegularizer`,
++`canonical_capacity`, `relative_excitation_capacity`, `effective_rank`) in pure
++NumPy. Defaults follow paper v2 (arXiv:2611.21596v2), Eq. 3/5 mode counts
++(`min(d, N-1)`) and Alg. 1 demand smoothing; `capacity_normalization="official_code"`
++and `demand_smoothing="official_code"` reproduce the two differences in the
++released `zju3dv/SADL` code. Enable it with both weights (Table 7):
++
++```python
++model = train_on_data(frames, actions, shaped, pellet_xy, agent_xy,
++                      sigreg_weight=0.03, sadl_weight=0.01)
++```
++
++Minimal reproducible comparison + self-contained HTML/SVG report:
++
++```bash
++python examples/sadl_compare.py --out experiments/sadl_compare/results.json \
++    --seeds 0,1,2,3,4,5,6,7,8,9
++python examples/sadl_report.py experiments/sadl_compare/results.json \
++    --out experiments/sadl_compare/report.html \
++    --json-out experiments/sadl_compare/summary.json
++```
++
++Current 10-seed, 600-step, batch-128 OrbyWorld run (see the report for the
++evidence boundary): SIGReg → SIGReg+SADL raises H effective rank
++3.930 → 4.095 (↑, 10/10 seeds better), Z effective rank 2.607 → 2.644
++(↑, 9/10), and supply k 0.193 → 0.200 (↑, 10/10). Task-side differences stay
++within seed noise: one-step latent prediction MSE 0.2203 → 0.2210 (↓ desired,
++3/10 better), pellet error 5.51 → 5.53 px (↓ desired, 4/10 better), and greedy
++planning 5.97 → 6.27 pellets/episode (↑ desired, 6/10 better; baseline 6.32) —
++representation-health changes are not passed off as task gains.
++
+ ## Honest limits
+ 
+ 32-dim latent, ~200k params, toy 2D world — not a general world model.
+diff --git a/tiny_jepa/__init__.py b/tiny_jepa/__init__.py
+index 83a211a..a8709db 100644
+--- a/tiny_jepa/__init__.py
++++ b/tiny_jepa/__init__.py
+@@ -7,6 +7,12 @@ from .model import TinyJEPA, to_patches, from_patches, one_hot
+ from .envs import OrbyWorld, GymWrapper
+ from .hjepa import HierarchicalJEPA, train_slow_level
+ from .planning import cem_plan
++from .sadl import (
++    SADLRegularizer,
++    canonical_capacity,
++    effective_rank,
++    relative_excitation_capacity,
++)
+ 
+ __all__ = [
+     "TinyJEPA",
+@@ -18,6 +24,10 @@ __all__ = [
+     "to_patches",
+     "from_patches",
+     "one_hot",
++    "SADLRegularizer",
++    "canonical_capacity",
++    "relative_excitation_capacity",
++    "effective_rank",
+ ]
+ 
+ __version__ = "0.1.2"
+diff --git a/tiny_jepa/model.py b/tiny_jepa/model.py
+index bafefd9..389f68e 100644
+--- a/tiny_jepa/model.py
++++ b/tiny_jepa/model.py
+@@ -99,6 +99,7 @@ class TinyJEPA:
+         self.arch = arch
+         self.nets = {k: MLP(v, seed=seed + i)
+                      for i, (k, v) in enumerate(arch.items())}
++        self.hidden_dim = arch["enc"][-2]
+ 
+     # ---- core JEPA ops -------------------------------------------------
+     def encode(self, frame):
+@@ -109,6 +110,21 @@ class TinyJEPA:
+         """(B,32,32) -> (B,latent_dim)."""
+         return self.nets["enc"].forward(to_patches(frames))
+ 
++    def encode_with_hidden(self, frame):
++        """(32,32) frame -> (hidden representation H, latent output Z)."""
++        h, z = self.encode_with_hidden_batch(frame[None])
++        return h[0], z[0]
++
++    def encode_with_hidden_batch(self, frames):
++        """(B,32,32) -> (H:(B,hidden_dim), Z:(B,latent_dim)).
++
++        H is the final hidden activation (the encoder representation); Z is
++        the final output (the projected latent used by prediction, reward and
++        the output regularizer).  H is the site SADL's supply constraint
++        writes to.
++        """
++        return self.nets["enc"].forward_with_hidden(to_patches(frames))
++
+     def imagine(self, z, actions):
+         """Roll the predictor forward: z (latent_dim,), actions (list of int)
+         -> array (len(actions), latent_dim) of imagined future latents."""
+diff --git a/tiny_jepa/nn.py b/tiny_jepa/nn.py
+index d76d246..2215222 100644
+--- a/tiny_jepa/nn.py
++++ b/tiny_jepa/nn.py
+@@ -57,6 +57,30 @@ class MLP:
+             self._cache.append(pre)
+         return x
+ 
++    def forward_with_hidden(self, x):
++        """Return the final hidden activation and the output.
++
++        The final hidden activation is the second-to-last layer's post-ReLU
++        readout (``H``), while the returned output is the final linear
++        projection (``Z``).  This is the same forward pass as :meth:`forward`,
++        with an explicit site for representation regularizers such as SADL.
++        """
++        if len(self.layers) < 2:
++            raise ValueError("forward_with_hidden requires at least two layers")
++        x = np.asarray(x, dtype=np.float32)
++        self._cache = []
++        hidden = None
++        last_hidden = len(self.layers) - 2
++        for i, layer in enumerate(self.layers):
++            x = layer.forward(x)
++            pre = x
++            if i < len(self.layers) - 1:
++                x = relu(x)
++                if i == last_hidden:
++                    hidden = x
++            self._cache.append(pre)
++        return hidden, x
++
+     def backward(self, g):
+         """Backprop; returns grad w.r.t. the MLP input. Gradients for each
+         Linear layer are stored on the layer as .gW / .gb."""
+@@ -66,6 +90,32 @@ class MLP:
+             g = self.layers[i].backward(g)
+         return g
+ 
++    def backward_from_sites(self, grad_z, grad_h=None):
++        """Backprop from output gradients and an optional hidden-state site.
++
++        ``grad_z`` is the upstream gradient at the final output (``Z``).
++        ``grad_h``, when supplied, is added directly to the gradient at the
++        final hidden activation (``H``) before backpropagating through the
++        remaining layers.  This lets one-sided regularizers constrain the
++        encoder representation without changing the output projection's
++        objective.
++        """
++        if len(self.layers) < 2:
++            raise ValueError("backward_from_sites requires at least two layers")
++        g = self.layers[-1].backward(
++            np.asarray(grad_z, dtype=np.float32))
++        if grad_h is not None:
++            grad_h = np.asarray(grad_h, dtype=g.dtype)
++            if grad_h.shape != g.shape:
++                raise ValueError(
++                    f"grad_h shape {grad_h.shape} does not match hidden "
++                    f"activation shape {g.shape}")
++            g = g + grad_h
++        for i in range(len(self.layers) - 2, -1, -1):
++            g = relu_backward(g, self._cache[i])
++            g = self.layers[i].backward(g)
++        return g
++
+     def params_and_grads(self):
+         out = []
+         for l in self.layers:
+diff --git a/tiny_jepa/sigreg.py b/tiny_jepa/sigreg.py
+index 7f087d7..5b08a1d 100644
+--- a/tiny_jepa/sigreg.py
++++ b/tiny_jepa/sigreg.py
+@@ -34,6 +34,14 @@ class SIGReg:
+         self.dim = dim
+         self.m = m
+ 
++    def loss(self, z):
++        """Distribution energy of ``z`` without requesting its gradient."""
++        z = np.asarray(z, dtype=np.float32)
++        P = z @ self.R
++        mu = P.mean(axis=0)
++        std = np.sqrt(P.var(axis=0) + 1e-8)
++        return float(np.mean(mu ** 2 + (std - 1.0) ** 2))
++
+     def loss_and_grad(self, z):
+         """z: (B, D) encoder latents. Returns (loss: float, grad: (B, D))
+         with grad = dL/dz, ready to add into the encoder's backward input."""
+diff --git a/tiny_jepa/train.py b/tiny_jepa/train.py
+index 23c6d17..d78974b 100644
+--- a/tiny_jepa/train.py
++++ b/tiny_jepa/train.py
+@@ -33,6 +33,7 @@ import numpy as np
+ from .model import TinyJEPA, to_patches, one_hot, CANVAS, N_ACTIONS
+ from .nn import MLP, Adam
+ from .sigreg import SIGReg
++from .sadl import SADLRegularizer
+ 
+ 
+ def _pellet_weight_mask(pellet_xy, sigma=4.0, boost=6.0):
+@@ -52,12 +53,25 @@ class _Trainer:
+ 
+     def __init__(self, model, lr=3e-4, ema=0.99,
+                  sigreg_weight=0.0, sigreg_m=128, sigreg_seed=0,
++                 sadl_weight=0.0, sadl_ridge=1e-3, sadl_snr=9.0,
++                 sadl_demand_alpha=0.5, sadl_eps=1e-6,
++                 reward_weight=2.0, dec_weight=0.25, variance_weight=1.0,
+                  rollout_steps=0, rollout_weight=1.0):
+         self.model = model
+         self.ema = ema
++        self.reward_weight = float(reward_weight)
++        self.dec_weight = float(dec_weight)
++        self.variance_weight = float(variance_weight)
+         self.sigreg_weight = sigreg_weight
++        self.sadl_weight = float(sadl_weight)
++        if self.sadl_weight < 0.0:
++            raise ValueError("sadl_weight must be non-negative")
+         self.sigreg = (SIGReg(model.latent_dim, m=sigreg_m, seed=sigreg_seed)
+-                       if sigreg_weight > 0 else None)
++                       if sigreg_weight > 0 or self.sadl_weight > 0 else None)
++        self.sadl = (SADLRegularizer(
++            self.sigreg, ridge=sadl_ridge, snr=sadl_snr,
++            demand_alpha=sadl_demand_alpha, eps=sadl_eps)
++            if self.sadl_weight > 0 else None)
+         self.rollout_steps = int(rollout_steps)
+         self.rollout_weight = float(rollout_weight)
+         self.enc_tgt = MLP(model.arch["enc"], seed=999)
+@@ -137,7 +151,10 @@ class _Trainer:
+         D = m.latent_dim
+ 
+         # ---- predictor branch (JEPA loss vs EMA target, stop-grad) ----
+-        z = m.nets["enc"].forward(to_patches(ft))
++        # Keep H (last hidden activation) explicit so one-sided regularizers
++        # can write to the encoder representation without touching the output
++        # projection's ordinary gradients.
++        h, z = m.nets["enc"].forward_with_hidden(to_patches(ft))
+         pa = np.concatenate([z, one_hot(fa, m.n_actions)], axis=1)
+         pred_z = m.nets["pred"].forward(pa)
+         zt = self.enc_tgt.forward(to_patches(fn))  # stop-grad target
+@@ -158,7 +175,8 @@ class _Trainer:
+         gv = np.zeros_like(z)
+         active = std < 1.0
+         if active.any():
+-            coef = -2.0 * (1.0 - std) / (B * (std + 1e-8)) / D
++            coef = (-2.0 * (1.0 - std) / (B * (std + 1e-8)) / D
++                    * self.variance_weight)
+             gv[:, active] = coef[None, active] * (z[:, active] - z[:, active].mean(axis=0, keepdims=True))
+ 
+         # ---- reward branch (balanced: half pellet-eating transitions) --
+@@ -167,7 +185,7 @@ class _Trainer:
+         rhat = m.nets["reward"].forward(pra).ravel()
+         rerr = rhat - rshaped
+         loss_rew = float(np.mean(rerr ** 2))
+-        g_r = ((2.0 * rerr / rerr.size) * 2.0)[:, None]  # x2 weight
++        g_r = ((2.0 * rerr / rerr.size) * self.reward_weight)[:, None]
+         g_pra_full = m.nets["reward"].backward(g_r)  # grad w.r.t. [z|a]
+ 
+         # ---- auxiliary perception heads --------------------------------
+@@ -187,29 +205,36 @@ class _Trainer:
+         derr = dec_out - to_patches(ft)
+         wmask = _pellet_weight_mask(pellet_xy)
+         loss_dec = float(np.mean(wmask * derr ** 2))
+-        g_dec = (2.0 * wmask * derr / derr.size) * 0.25
++        g_dec = (2.0 * wmask * derr / derr.size) * self.dec_weight
+         g_dec_z = m.nets["dec"].backward(g_dec)
+ 
+         # ---- SIGReg geometric regularization (opt-in) --------------------
+         # Applied to the predictor branch's encoder outputs: spreads latents
+         # so cosine distance becomes metrically meaningful (GWMR-style).
+         loss_sig, g_sig = 0.0, None
+-        if self.sigreg is not None:
++        if self.sigreg_weight > 0 and self.sigreg is not None:
+             loss_sig, g_sig = self.sigreg.loss_and_grad(z)
+ 
++        # ---- SADL one-sided supply bridge (gradient into H only) ---------
++        loss_sadl, g_sadl_h = 0.0, None
++        sadl_diag = {}
++        if self.sadl is not None:
++            loss_sadl, grad_sadl_h, sadl_diag = self.sadl.loss_and_grad(h, z)
++            g_sadl_h = self.sadl_weight * grad_sadl_h
++
+         # ---- encoder backward (replay activations per branch) -----------
+         # Linear.backward overwrites grads (not accumulates): save the reward
+         # branch's grads, run the main branch, then add them.
+         m.nets["enc"].forward(to_patches(rft))
+         m.nets["enc"].backward(g_pra_full[:, :D])
+         saved = [(l.gW.copy(), l.gb.copy()) for l in m.nets["enc"].layers]
+-        m.nets["enc"].forward(to_patches(ft))
++        m.nets["enc"].forward_with_hidden(to_patches(ft))
+         g_enc = g_pa[:, :D] + gv + g_pz + g_az + g_dec_z
+         if g_sig is not None:
+             g_enc = g_enc + self.sigreg_weight * g_sig
+         if g_roll_z0 is not None:
+             g_enc = g_enc + self.rollout_weight * g_roll_z0
+-        m.nets["enc"].backward(g_enc)
++        m.nets["enc"].backward_from_sites(g_enc, g_sadl_h)
+         for l, (gw, gb) in zip(m.nets["enc"].layers, saved):
+             l.gW += gw
+             l.gb += gb
+@@ -219,13 +244,29 @@ class _Trainer:
+             [g for _, g in self.opt.params], 5.0)
+         self.opt.step()
+         self._sync_target()
+-        loss = (loss_pred + 2.0 * loss_rew + 0.25 * loss_dec + loss_var
++        loss = (loss_pred + self.reward_weight * loss_rew
++                + self.dec_weight * loss_dec
++                + self.variance_weight * loss_var
+                 + loss_pel + loss_agt + self.sigreg_weight * loss_sig
+                 + self.rollout_weight * loss_roll)
+-        return {"loss": loss, "pred": loss_pred, "rew": loss_rew,
+-                "dec": loss_dec, "var": loss_var,
+-                "pel": loss_pel, "agt": loss_agt, "sig": loss_sig,
+-                "roll": loss_roll}
++        if sadl_diag:
++            loss += self.sadl_weight * loss_sadl
++        # Keep the original stats keys/order when SADL is off.
++        stats = {"loss": loss, "pred": loss_pred, "rew": loss_rew,
++                 "dec": loss_dec, "var": loss_var,
++                 "pel": loss_pel, "agt": loss_agt, "sig": loss_sig}
++        if sadl_diag:
++            stats["sadl"] = loss_sadl
++            # Floats keep the logging loop uniform; the active min-cut choice
++            # is encoded as a flag rather than a string.
++            stats.update({
++                key: float(value) for key, value in sadl_diag.items()
++                if key not in {"sadl_loss", "active_supply"}
++            })
++            stats["sadl_uses_excitation"] = float(
++                sadl_diag["active_supply"] == "excitation")
++        stats["roll"] = loss_roll
++        return stats
+ 
+ 
+ def _clip_global_norm(grads, max_norm):
+@@ -248,6 +289,11 @@ def _sample(d, B, rng, eat_frac=0.0):
+         pick = rng.integers(len(eat_ep), size=n_eat)
+         eps[:n_eat] = eat_ep[pick]
+         steps[:n_eat] = eat_t[pick]
++    elif n_eat > 0:
++        # No reward transition in the data: fall back to random transitions
++        # instead of leaving these slots uninitialized (upstream bug).
++        eps[:n_eat] = rng.integers(N, size=n_eat)
++        steps[:n_eat] = rng.integers(T, size=n_eat)
+     eps[n_eat:] = rng.integers(N, size=B - n_eat)
+     steps[n_eat:] = rng.integers(T, size=B - n_eat)
+     F, A, S, P, G = d["frames"], d["actions"], d["shaped"], d["pellet_xy"], d["agent_xy"]
+@@ -318,10 +364,21 @@ def _collect_env_episodes(env_fn, n_ep, ep_len, seed):
+ 
+ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
+                   sigreg_weight=0.0, sigreg_m=128, sigreg_seed=0,
+-                  rollout_steps=0, rollout_weight=1.0):
++                  sadl_weight=0.0, sadl_ridge=1e-3, sadl_snr=9.0,
++                  sadl_demand_alpha=0.5, sadl_eps=1e-6,
++                  lr=3e-4, reward_weight=2.0, dec_weight=0.25,
++                  variance_weight=1.0,
++                  rollout_steps=0, rollout_weight=1.0, history=None):
+     rng = np.random.default_rng(seed)
+-    trainer = _Trainer(model, sigreg_weight=sigreg_weight,
++    trainer = _Trainer(model, lr=lr, sigreg_weight=sigreg_weight,
+                        sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
++                       sadl_weight=sadl_weight, sadl_ridge=sadl_ridge,
++                       sadl_snr=sadl_snr,
++                       sadl_demand_alpha=sadl_demand_alpha,
++                       sadl_eps=sadl_eps,
++                       reward_weight=reward_weight,
++                       dec_weight=dec_weight,
++                       variance_weight=variance_weight,
+                        rollout_steps=rollout_steps,
+                        rollout_weight=rollout_weight)
+     t0 = time.time()
+@@ -338,6 +395,8 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
+         rft, rfa, _, rsh, _, _ = _sample(d, batch, rng, eat_frac=0.5)
+         stats = trainer.step(ft, fa, fn, sh, rft, rfa, rsh, px, ax,
+                              aux_weight=aux_weight, seq=seq)
++        if history is not None:
++            history.append({"step": step, **stats})
+         if log_every and step % log_every == 0:
+             print(f"step {step:5d}/{steps} " +
+                   " ".join(f"{k}={v:.4f}" for k, v in stats.items()) +
+@@ -348,7 +407,11 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
+ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
+                  log_every=150, aux_weight=1.0, latent_dim=32,
+                  n_actions=N_ACTIONS, sigreg_weight=0.0, sigreg_m=128,
+-                 sigreg_seed=0, rollout_steps=0, rollout_weight=1.0):
++                 sigreg_seed=0, rollout_steps=0, rollout_weight=1.0,
++                 sadl_weight=0.0, sadl_ridge=1e-3, sadl_snr=9.0,
++                 sadl_demand_alpha=0.5, sadl_eps=1e-6, history=None,
++                 lr=3e-4, reward_weight=2.0, dec_weight=0.25,
++                 variance_weight=1.0):
+     """Train a TinyJEPA on fresh episodes from env_fn every step.
+ 
+     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
+@@ -362,6 +425,19 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
+     action sequence, MSE vs EMA-target encodings of true future frames
+     (decay 0.9 per step). Trains the predictor on its own imagined futures
+     so rollouts stay goal-directed for planning.
++
++    sadl_weight > 0 enables the SADL supply bridge between the encoder's
++    final hidden activation H and its output latent Z.  SADL uses SIGReg as
++    its demand regularizer, so experiments normally set both
++    ``sigreg_weight`` and ``sadl_weight``.  The bridge adds no parameters and
++    writes only to H.
++
++    If ``history`` is a list, one diagnostics dictionary is appended per
++    training step.
++
++    ``lr``, ``reward_weight``, ``dec_weight`` and ``variance_weight`` expose
++    the controlled stress-test knobs used to study representation collapse.
++    Their defaults preserve the original tiny-jepa objective.
+     """
+     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed)
+ 
+@@ -372,14 +448,25 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
+                          log_every, aux_weight, sigreg_weight=sigreg_weight,
+                          sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
+                          rollout_steps=rollout_steps,
+-                         rollout_weight=rollout_weight)
++                         rollout_weight=rollout_weight,
++                         sadl_weight=sadl_weight, sadl_ridge=sadl_ridge,
++                         sadl_snr=sadl_snr,
++                         sadl_demand_alpha=sadl_demand_alpha,
++                         sadl_eps=sadl_eps, lr=lr,
++                         reward_weight=reward_weight,
++                         dec_weight=dec_weight,
++                         variance_weight=variance_weight,
++                         history=history)
+ 
+ 
+ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
+                   steps=1500, batch=256, seed=0, log_every=150,
+                   latent_dim=32, n_actions=N_ACTIONS, sigreg_weight=0.0,
+                   sigreg_m=128, sigreg_seed=0, rollout_steps=0,
+-                  rollout_weight=1.0):
++                  rollout_weight=1.0, sadl_weight=0.0, sadl_ridge=1e-3,
++                  sadl_snr=9.0, sadl_demand_alpha=0.5, sadl_eps=1e-6,
++                  history=None, lr=3e-4, reward_weight=2.0,
++                  dec_weight=0.25, variance_weight=1.0):
+     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
+     in the module docstring. binary reward is derived as (shaped > 0.5)."""
+     frames = np.asarray(frames, dtype=np.float32)
+@@ -400,4 +487,12 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
+                          log_every, aux_weight, sigreg_weight=sigreg_weight,
+                          sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
+                          rollout_steps=rollout_steps,
+-                         rollout_weight=rollout_weight)
++                         rollout_weight=rollout_weight,
++                         sadl_weight=sadl_weight, sadl_ridge=sadl_ridge,
++                         sadl_snr=sadl_snr,
++                         sadl_demand_alpha=sadl_demand_alpha,
++                         sadl_eps=sadl_eps, lr=lr,
++                         reward_weight=reward_weight,
++                         dec_weight=dec_weight,
++                         variance_weight=variance_weight,
++                         history=history)

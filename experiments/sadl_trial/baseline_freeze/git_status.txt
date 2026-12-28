@@ -1,0 +1,51 @@
+ M README.md
+ M tiny_jepa/__init__.py
+ M tiny_jepa/__pycache__/__init__.cpython-312.pyc
+ M tiny_jepa/__pycache__/_orby.cpython-312.pyc
+ M tiny_jepa/__pycache__/envs.cpython-312.pyc
+ M tiny_jepa/__pycache__/hjepa.cpython-312.pyc
+ M tiny_jepa/__pycache__/model.cpython-312.pyc
+ M tiny_jepa/__pycache__/nn.cpython-312.pyc
+ M tiny_jepa/__pycache__/planning.cpython-312.pyc
+ M tiny_jepa/__pycache__/sigreg.cpython-312.pyc
+ M tiny_jepa/__pycache__/train.cpython-312.pyc
+ M tiny_jepa/bench/__pycache__/__init__.cpython-312.pyc
+ M tiny_jepa/bench/__pycache__/envs.cpython-312.pyc
+ M tiny_jepa/bench/__pycache__/probes.cpython-312.pyc
+ M tiny_jepa/model.py
+ M tiny_jepa/nn.py
+ M tiny_jepa/sigreg.py
+ M tiny_jepa/train.py
+ M tiny_jepa/worldgen/__pycache__/__init__.cpython-312.pyc
+ M tiny_jepa/worldgen/__pycache__/diffusion.cpython-312.pyc
+ M tiny_jepa/worldgen/__pycache__/env.cpython-312.pyc
+ M tiny_jepa/worldgen/__pycache__/maps.cpython-312.pyc
+ M tiny_jepa/worldgen/__pycache__/roam.cpython-312.pyc
+?? examples/latent_planning_eval.py
+?? examples/sadl_compare.py
+?? examples/sadl_report.py
+?? experiments/
+?? tests/__pycache__/test_bench.cpython-312-pytest-9.0.3.pyc
+?? tests/__pycache__/test_hjepa.cpython-312-pytest-9.0.3.pyc
+?? tests/__pycache__/test_model.cpython-312-pytest-9.0.3.pyc
+?? tests/__pycache__/test_planning.cpython-312-pytest-9.0.3.pyc
+?? tests/__pycache__/test_planning_latent.cpython-312-pytest-9.0.3.pyc
+?? tests/__pycache__/test_roam.cpython-312-pytest-9.0.3.pyc
+?? tests/__pycache__/test_sadl.cpython-312-pytest-9.0.3.pyc
+?? tests/__pycache__/test_worldgen.cpython-312-pytest-9.0.3.pyc
+?? tests/test_planning_latent.py
+?? tests/test_sadl.py
+?? tiny_jepa/__pycache__/__init__.cpython-313.pyc
+?? tiny_jepa/__pycache__/_orby.cpython-313.pyc
+?? tiny_jepa/__pycache__/envs.cpython-313.pyc
+?? tiny_jepa/__pycache__/hjepa.cpython-313.pyc
+?? tiny_jepa/__pycache__/model.cpython-313.pyc
+?? tiny_jepa/__pycache__/nn.cpython-313.pyc
+?? tiny_jepa/__pycache__/planning.cpython-313.pyc
+?? tiny_jepa/__pycache__/planning_latent.cpython-312.pyc
+?? tiny_jepa/__pycache__/sadl.cpython-312.pyc
+?? tiny_jepa/__pycache__/sadl.cpython-313.pyc
+?? tiny_jepa/__pycache__/sigreg.cpython-313.pyc
+?? tiny_jepa/__pycache__/train.cpython-313.pyc
+?? tiny_jepa/planning_latent.py
+?? tiny_jepa/sadl.py

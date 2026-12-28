@@ -196,6 +196,48 @@ stays pure-numpy, zero required dependencies.
 greedy planner" to "teach it object permanence." The leaderboard is empty.
 Your move.
 
+## SADL bridge — explicit H/Z sites and one-sided supply regularization
+
+The encoder is split explicitly into **H** (post-ReLU final hidden activation,
+`hidden_dim=64`) and **Z** (final linear projection, `latent_dim=32`):
+
+```python
+h, z = model.encode_with_hidden_batch(frames)   # same forward pass as encode_batch
+# training: one-sided gradient at H never touches the output projection's
+# ordinary gradients; no new parameters, checkpoint format unchanged
+```
+
+`tiny_jepa/sadl.py` implements the SADL supply bridge (`SADLRegularizer`,
+`canonical_capacity`, `relative_excitation_capacity`, `effective_rank`) in pure
+NumPy. Defaults follow paper v2 (arXiv:2611.21596v2), Eq. 3/5 mode counts
+(`min(d, N-1)`) and Alg. 1 demand smoothing; `capacity_normalization="official_code"`
+and `demand_smoothing="official_code"` reproduce the two differences in the
+released `zju3dv/SADL` code. Enable it with both weights (Table 7):
+
+```python
+model = train_on_data(frames, actions, shaped, pellet_xy, agent_xy,
+                      sigreg_weight=0.03, sadl_weight=0.01)
+```
+
+Minimal reproducible comparison + self-contained HTML/SVG report:
+
+```bash
+python examples/sadl_compare.py --out experiments/sadl_compare/results.json \
+    --seeds 0,1,2,3,4,5,6,7,8,9
+python examples/sadl_report.py experiments/sadl_compare/results.json \
+    --out experiments/sadl_compare/report.html \
+    --json-out experiments/sadl_compare/summary.json
+```
+
+Current 10-seed, 600-step, batch-128 OrbyWorld run (see the report for the
+evidence boundary): SIGReg → SIGReg+SADL raises H effective rank
+3.930 → 4.095 (↑, 10/10 seeds better), Z effective rank 2.607 → 2.644
+(↑, 9/10), and supply k 0.193 → 0.200 (↑, 10/10). Task-side differences stay
+within seed noise: one-step latent prediction MSE 0.2203 → 0.2210 (↓ desired,
+3/10 better), pellet error 5.51 → 5.53 px (↓ desired, 4/10 better), and greedy
+planning 5.97 → 6.27 pellets/episode (↑ desired, 6/10 better; baseline 6.32) —
+representation-health changes are not passed off as task gains.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

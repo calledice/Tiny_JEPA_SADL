@@ -1,0 +1,390 @@
+{
+  "frozen_at": "2026-12-28T17:09:37.679585",
+  "git_head": "612b2afa28bc1e05c95ec078f7a4f30fb5fad303",
+  "git_status_short": " M README.md\n M tiny_jepa/__init__.py\n M tiny_jepa/__pycache__/__init__.cpython-312.pyc\n M tiny_jepa/__pycache__/_orby.cpython-312.pyc\n M tiny_jepa/__pycache__/envs.cpython-312.pyc\n M tiny_jepa/__pycache__/hjepa.cpython-312.pyc\n M tiny_jepa/__pycache__/model.cpython-312.pyc\n M tiny_jepa/__pycache__/nn.cpython-312.pyc\n M tiny_jepa/__pycache__/planning.cpython-312.pyc\n M tiny_jepa/__pycache__/sigreg.cpython-312.pyc\n M tiny_jepa/__pycache__/train.cpython-312.pyc\n M tiny_jepa/bench/__pycache__/__init__.cpython-312.pyc\n M tiny_jepa/bench/__pycache__/envs.cpython-312.pyc\n M tiny_jepa/bench/__pycache__/probes.cpython-312.pyc\n M tiny_jepa/model.py\n M tiny_jepa/nn.py\n M tiny_jepa/sigreg.py\n M tiny_jepa/train.py\n M tiny_jepa/worldgen/__pycache__/__init__.cpython-312.pyc\n M tiny_jepa/worldgen/__pycache__/diffusion.cpython-312.pyc\n M tiny_jepa/worldgen/__pycache__/env.cpython-312.pyc\n M tiny_jepa/worldgen/__pycache__/maps.cpython-312.pyc\n M tiny_jepa/worldgen/__pycache__/roam.cpython-312.pyc\n?? examples/latent_planning_eval.py\n?? examples/sadl_compare.py\n?? examples/sadl_report.py\n?? experiments/\n?? tests/__pycache__/test_bench.cpython-312-pytest-9.0.3.pyc\n?? tests/__pycache__/test_hjepa.cpython-312-pytest-9.0.3.pyc\n?? tests/__pycache__/test_model.cpython-312-pytest-9.0.3.pyc\n?? tests/__pycache__/test_planning.cpython-312-pytest-9.0.3.pyc\n?? tests/__pycache__/test_planning_latent.cpython-312-pytest-9.0.3.pyc\n?? tests/__pycache__/test_roam.cpython-312-pytest-9.0.3.pyc\n?? tests/__pycache__/test_sadl.cpython-312-pytest-9.0.3.pyc\n?? tests/__pycache__/test_worldgen.cpython-312-pytest-9.0.3.pyc\n?? tests/test_planning_latent.py\n?? tests/test_sadl.py\n?? tiny_jepa/__pycache__/__init__.cpython-313.pyc\n?? tiny_jepa/__pycache__/_orby.cpython-313.pyc\n?? tiny_jepa/__pycache__/envs.cpython-313.pyc\n?? tiny_jepa/__pycache__/hjepa.cpython-313.pyc\n?? tiny_jepa/__pycache__/model.cpython-313.pyc\n?? tiny_jepa/__pycache__/nn.cpython-313.pyc\n?? tiny_jepa/__pycache__/planning.cpython-313.pyc\n?? tiny_jepa/__pycache__/planning_latent.cpython-312.pyc\n?? tiny_jepa/__pycache__/sadl.cpython-312.pyc\n?? tiny_jepa/__pycache__/sadl.cpython-313.pyc\n?? tiny_jepa/__pycache__/sigreg.cpython-313.pyc\n?? tiny_jepa/__pycache__/train.cpython-313.pyc\n?? tiny_jepa/planning_latent.py\n?? tiny_jepa/sadl.py\n",
+  "git_status_porcelain_v2": "1 .M N... 100644 100644 100644 fc94bf06ba7544a01ec202778bbf6e81b95ccfc5 fc94bf06ba7544a01ec202778bbf6e81b95ccfc5 README.md\n1 .M N... 100644 100644 100644 83a211a5a0b9d3698ebc51482d7069d41394614c 83a211a5a0b9d3698ebc51482d7069d41394614c tiny_jepa/__init__.py\n1 .M N... 100644 100644 100644 985e53555b0d46ac11e37828fa56eab70ee8a5cb 985e53555b0d46ac11e37828fa56eab70ee8a5cb tiny_jepa/__pycache__/__init__.cpython-312.pyc\n1 .M N... 100644 100644 100644 71f9293846ec0c3ac37f62b161242e694f5496fc 71f9293846ec0c3ac37f62b161242e694f5496fc tiny_jepa/__pycache__/_orby.cpython-312.pyc\n1 .M N... 100644 100644 100644 cbd32f12dd522c6725c635ac22aed2a744587d05 cbd32f12dd522c6725c635ac22aed2a744587d05 tiny_jepa/__pycache__/envs.cpython-312.pyc\n1 .M N... 100644 100644 100644 5266ba13f352168da1edbd7382768dbf94e711f8 5266ba13f352168da1edbd7382768dbf94e711f8 tiny_jepa/__pycache__/hjepa.cpython-312.pyc\n1 .M N... 100644 100644 100644 bed523de605b60870e7e1d28780d876437494e95 bed523de605b60870e7e1d28780d876437494e95 tiny_jepa/__pycache__/model.cpython-312.pyc\n1 .M N... 100644 100644 100644 ab318de75b31573be28fee33a05587fff529ade3 ab318de75b31573be28fee33a05587fff529ade3 tiny_jepa/__pycache__/nn.cpython-312.pyc\n1 .M N... 100644 100644 100644 55c2d25323f480d28af4f95f440d521fad9addca 55c2d25323f480d28af4f95f440d521fad9addca tiny_jepa/__pycache__/planning.cpython-312.pyc\n1 .M N... 100644 100644 100644 e59de1c8c671dc6b0c03c929e9e1be3181885370 e59de1c8c671dc6b0c03c929e9e1be3181885370 tiny_jepa/__pycache__/sigreg.cpython-312.pyc\n1 .M N... 100644 100644 100644 b5dfc9edd5654d74d976dc25798b57e0a70605e4 b5dfc9edd5654d74d976dc25798b57e0a70605e4 tiny_jepa/__pycache__/train.cpython-312.pyc\n1 .M N... 100644 100644 100644 64851c25c6af093e8161f1554fe51fb415d3284c 64851c25c6af093e8161f1554fe51fb415d3284c tiny_jepa/bench/__pycache__/__init__.cpython-312.pyc\n1 .M N... 100644 100644 100644 862734f9cc29dab112bdb899a78d1554f3dc7b75 862734f9cc29dab112bdb899a78d1554f3dc7b75 tiny_jepa/bench/__pycache__/envs.cpython-312.pyc\n1 .M N... 100644 100644 100644 d4cad6d5b66907c80dba3f0ce625ce60e378c191 d4cad6d5b66907c80dba3f0ce625ce60e378c191 tiny_jepa/bench/__pycache__/probes.cpython-312.pyc\n1 .M N... 100644 100644 100644 bafefd908988d3709207145732053bbd511244bf bafefd908988d3709207145732053bbd511244bf tiny_jepa/model.py\n1 .M N... 100644 100644 100644 d76d24689aa128a090291957937572ebcbcd6be0 d76d24689aa128a090291957937572ebcbcd6be0 tiny_jepa/nn.py\n1 .M N... 100644 100644 100644 7f087d722721a74f06f0265c56f216c83dbf5d8d 7f087d722721a74f06f0265c56f216c83dbf5d8d tiny_jepa/sigreg.py\n1 .M N... 100644 100644 100644 23c6d179eca15a030e4f2ef852ccc65ca184f402 23c6d179eca15a030e4f2ef852ccc65ca184f402 tiny_jepa/train.py\n1 .M N... 100644 100644 100644 3ce15d64592545f7937faedd1973b0cc39b6422e 3ce15d64592545f7937faedd1973b0cc39b6422e tiny_jepa/worldgen/__pycache__/__init__.cpython-312.pyc\n1 .M N... 100644 100644 100644 ff099a464959c34a225f4f454794dc629329d9b1 ff099a464959c34a225f4f454794dc629329d9b1 tiny_jepa/worldgen/__pycache__/diffusion.cpython-312.pyc\n1 .M N... 100644 100644 100644 959eb0bb6352183d95eb890bc92197e1ad2285a9 959eb0bb6352183d95eb890bc92197e1ad2285a9 tiny_jepa/worldgen/__pycache__/env.cpython-312.pyc\n1 .M N... 100644 100644 100644 82ecf87e8d6dc928efdba207202fa1e9e51a508f 82ecf87e8d6dc928efdba207202fa1e9e51a508f tiny_jepa/worldgen/__pycache__/maps.cpython-312.pyc\n1 .M N... 100644 100644 100644 1bd71370a90f5795bfe34bd7b607cba6247601b5 1bd71370a90f5795bfe34bd7b607cba6247601b5 tiny_jepa/worldgen/__pycache__/roam.cpython-312.pyc\n? examples/latent_planning_eval.py\n? examples/sadl_compare.py\n? examples/sadl_report.py\n? experiments/\n? tests/__pycache__/test_bench.cpython-312-pytest-9.0.3.pyc\n? tests/__pycache__/test_hjepa.cpython-312-pytest-9.0.3.pyc\n? tests/__pycache__/test_model.cpython-312-pytest-9.0.3.pyc\n? tests/__pycache__/test_planning.cpython-312-pytest-9.0.3.pyc\n? tests/__pycache__/test_planning_latent.cpython-312-pytest-9.0.3.pyc\n? tests/__pycache__/test_roam.cpython-312-pytest-9.0.3.pyc\n? tests/__pycache__/test_sadl.cpython-312-pytest-9.0.3.pyc\n? tests/__pycache__/test_worldgen.cpython-312-pytest-9.0.3.pyc\n? tests/test_planning_latent.py\n? tests/test_sadl.py\n? tiny_jepa/__pycache__/__init__.cpython-313.pyc\n? tiny_jepa/__pycache__/_orby.cpython-313.pyc\n? tiny_jepa/__pycache__/envs.cpython-313.pyc\n? tiny_jepa/__pycache__/hjepa.cpython-313.pyc\n? tiny_jepa/__pycache__/model.cpython-313.pyc\n? tiny_jepa/__pycache__/nn.cpython-313.pyc\n? tiny_jepa/__pycache__/planning.cpython-313.pyc\n? tiny_jepa/__pycache__/planning_latent.cpython-312.pyc\n? tiny_jepa/__pycache__/sadl.cpython-312.pyc\n? tiny_jepa/__pycache__/sadl.cpython-313.pyc\n? tiny_jepa/__pycache__/sigreg.cpython-313.pyc\n? tiny_jepa/__pycache__/train.cpython-313.pyc\n? tiny_jepa/planning_latent.py\n? tiny_jepa/sadl.py\n",
+  "n_files": 95,
+  "files": {
+    ".github/workflows/publish.yml": {
+      "sha256": "a671274ba298c333951de026a07290a45347d2fc13505c842ead2ff0d55d5828",
+      "bytes": 569
+    },
+    ".gitignore": {
+      "sha256": "88e9fd8e03386644c5455a2474035dab3fe7d77b489179c3937322562f740f9c",
+      "bytes": 15
+    },
+    "LICENSE": {
+      "sha256": "62b8270936b855e3aeea7733cc64308461e5ae0eb898d1090edb2d6ba6cd1d09",
+      "bytes": 1094
+    },
+    "README.md": {
+      "sha256": "e9010b2ad366bb6dc77d9fabbe0c8078f0002354c9f88adefe9da9714a75cbdf",
+      "bytes": 12036
+    },
+    "challenges/01-beat-the-greedy.md": {
+      "sha256": "52f329ecc98fe5b4ceaf6fce38d8d022616f27d7e4a15fbb4e1bf7e61aa46286",
+      "bytes": 1125
+    },
+    "challenges/02-dream-honesty.md": {
+      "sha256": "cc3946200a2510f6eab218c9e4d9deade6a9b15c0531f56ca5b8c151daf91a9c",
+      "bytes": 1334
+    },
+    "challenges/03-tiny-architect.md": {
+      "sha256": "5d0c7dd829fa99cd5564e9183f2b74cf9ca3b80d3ba888782bdceb203e5aa253",
+      "bytes": 622
+    },
+    "challenges/04-new-world.md": {
+      "sha256": "0b9e59fc42ff5d4795d021dda3351fa06464b19e4d21b1840b8c4b53f6079dc4",
+      "bytes": 746
+    },
+    "challenges/05-blindfold.md": {
+      "sha256": "9e99bd918cc3bce3776bc5b46eb67cffba005e0901be5a1b1d50c90e3afbda4a",
+      "bytes": 813
+    },
+    "challenges/06-no-pellet-head.md": {
+      "sha256": "d6b50b93281dc05c387d2d5681f0d56ef29276e8d8e7e996bfc34e3e73bc2c5b",
+      "bytes": 1659
+    },
+    "challenges/07-onnx-sprint.md": {
+      "sha256": "004e036dc71c07f46486e9604a0b964d46eb083d2eeb1304c8d9eb4d9e400456",
+      "bytes": 765
+    },
+    "challenges/README.md": {
+      "sha256": "1d2c482d70d6b923b8fa18463222b0bce99a62671bff3a7daceeed584be7de97",
+      "bytes": 690
+    },
+    "examples/dream_play.gif": {
+      "sha256": "381cd4f8774a645a27c01efb0843c55e31eec0d5a2d0b2eaced43d7c0769e9d3",
+      "bytes": 195161
+    },
+    "examples/dream_world.py": {
+      "sha256": "eb7eab7bd0ec97ade8ffc34bd694c8be0ce266f3130103d6c09a5563cf1499c2",
+      "bytes": 2734
+    },
+    "examples/dream_worlds.png": {
+      "sha256": "030962ce79365bb353965fb815923d1dbf8f066d9df464654170cf8042389dc0",
+      "bytes": 2623
+    },
+    "examples/latent_planning_eval.py": {
+      "sha256": "7b7b6e94e4c7936cd471bd2ceb5f922bf1e455be6d48da0a5b685086bf3353b8",
+      "bytes": 30899
+    },
+    "examples/quickstart.py": {
+      "sha256": "a336ba58149169e4d4a4aefc3df23fa5fa0f7f2acc6df668f133e5dd3c75b1c4",
+      "bytes": 820
+    },
+    "examples/quickstart_colab.ipynb": {
+      "sha256": "30ad25dd6f71786f0f818c1655afd2429a97cfb9662829b8f5851dcbf4886ee7",
+      "bytes": 3262
+    },
+    "examples/roam_belief.gif": {
+      "sha256": "5d98a9181aae19a7d1ae7cc4d0cbc615a1a3f98a1b669e1933f655cb4d7f90ef",
+      "bytes": 396084
+    },
+    "examples/roam_demo.py": {
+      "sha256": "f6dea4700e6c582b53583882a0ae7df9ad725d550eafaac3d67398b1906995b0",
+      "bytes": 3059
+    },
+    "examples/sadl_compare.py": {
+      "sha256": "f7c28b9a468a935af0364c8916c5c1dbdc53c837dd371148ba1c008edad05f17",
+      "bytes": 13784
+    },
+    "examples/sadl_report.py": {
+      "sha256": "3e2586e44e88f9d9197f491196f74b3d62f74e20d5517599410048bfeb2a313e",
+      "bytes": 38776
+    },
+    "examples/train_own_world.py": {
+      "sha256": "7f1c62b48eaf7f047bbe544df28c6fdd12d959bf32f1cb009aaf2f2455c7f9cb",
+      "bytes": 609
+    },
+    "examples/workflow_mpc.py": {
+      "sha256": "74475a00e60fa00e7030babfeb06dc93f1160967004c9545c9c2073722a2f155",
+      "bytes": 3760
+    },
+    "exp_action_fidelity_SPEC.md": {
+      "sha256": "576fb922ff934b86c5abad81d44f7a7f4c25dd9abad453fca932b8186ed9401e",
+      "bytes": 4511
+    },
+    "exp_imagined_heads.py": {
+      "sha256": "c732bffffeefdd0a60ffb1a308062110f93bb3fa3c1681926a7e8b9c87711550",
+      "bytes": 12577
+    },
+    "experiments/latent_planning/random_stream_check.json": {
+      "sha256": "9842adf3d3357201d3c8207f8ae3415cf032ee40479e4626e4448d79475e87a0",
+      "bytes": 358
+    },
+    "experiments/latent_planning/random_stream_check.py": {
+      "sha256": "1cba6ceb5dbcac9bbdde29ca9420dcb80e85bd44ce7e11515450480e8c56100e",
+      "bytes": 1838
+    },
+    "experiments/latent_planning/report.md": {
+      "sha256": "b0769ce5d7f194c6082c9dc8ba7ece3f8925f83adb1d469d654abd417f5bf433",
+      "bytes": 10138
+    },
+    "experiments/latent_planning/results.json": {
+      "sha256": "915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1",
+      "bytes": 421271
+    },
+    "experiments/sadl_compare/report.html": {
+      "sha256": "e81ba9dbf98eb7bf846c3db56838ccd0badc96b6a2070898141f7ae11b25bcad",
+      "bytes": 549336
+    },
+    "experiments/sadl_compare/results.json": {
+      "sha256": "342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d",
+      "bytes": 10816557
+    },
+    "experiments/sadl_compare/summary.json": {
+      "sha256": "bd0fcbfa51a58326e62ac2f06e42c0ecae94d77fe4cfdcc26eb9dc207b755d91",
+      "bytes": 76707
+    },
+    "hero.gif": {
+      "sha256": "9f245c77d7385b088ca5c6ea93a27adc544465c3c1c274bac68ea9194d4826ab",
+      "bytes": 400016
+    },
+    "pyproject.toml": {
+      "sha256": "441be547cddd1130f4c3bfde9f6bd70b4d051311e747d44f92aefc7895b75ee5",
+      "bytes": 751
+    },
+    "results_gwmr_planner.json": {
+      "sha256": "193156d635b2249d32e9b4fbebbaf10e36dfa408f232e0de577853e36e740ed4",
+      "bytes": 31224
+    },
+    "results_imagined_heads.json": {
+      "sha256": "0a8ca7e396ad0d21b0a9f01c3c54dadee2fd4e8ee451ca1289220e77d9ee6cb6",
+      "bytes": 2568
+    },
+    "results_newworlds.json": {
+      "sha256": "a805b0aa081468051b08040c83392cbbbf5d30f30d68212864a53a7b534036a7",
+      "bytes": 2614
+    },
+    "results_predictor.json": {
+      "sha256": "cb2be07383751c1175ac2b5787bb24c46f903d96ac6796aaa49b7e0b8b90dd81",
+      "bytes": 5574
+    },
+    "results_sigreg.json": {
+      "sha256": "f768d1fcd7a70d931c658f2cddeb698b0f562aa35af61d376b37aaf4f386c1eb",
+      "bytes": 3983
+    },
+    "results_temporal.json": {
+      "sha256": "d57b2532ff4893b501977929321c0c5283c7e5eeba88d83a2ed9867d01cc8e80",
+      "bytes": 1406
+    },
+    "results_value.json": {
+      "sha256": "86cdd5945db7bd29880c97dc34eb9a7c8ce9488a60b9c05788bcd35bd3b737fb",
+      "bytes": 2622
+    },
+    "tests/test_bench.py": {
+      "sha256": "cd935f0c9d515587c2320452be84acfcee54213a082b66f2d44a2f96452be958",
+      "bytes": 2235
+    },
+    "tests/test_hjepa.py": {
+      "sha256": "b7dbdb9bec8771b8baa67dc3c8920396ea88d772887caa6de5f795cbff449a9d",
+      "bytes": 2738
+    },
+    "tests/test_model.py": {
+      "sha256": "fa8eee318fb1014cec3163d6ab77e5c3588eec6370033c001aa28f664969579e",
+      "bytes": 2614
+    },
+    "tests/test_planning.py": {
+      "sha256": "56e5f75a828af2808354e633a9ad20acfb0f0836e996affb4c6f630e6874642e",
+      "bytes": 2598
+    },
+    "tests/test_planning_latent.py": {
+      "sha256": "c01f9b3aef0ac921de4600e8cb9111f07f7211c14335c8c1a5c97ceb659e4b32",
+      "bytes": 8986
+    },
+    "tests/test_roam.py": {
+      "sha256": "1c1e7b8baae0a7a816f7fc0a50fa79dca68643654856cb4fda3df5472a304031",
+      "bytes": 3644
+    },
+    "tests/test_sadl.py": {
+      "sha256": "77cbf35aefce86a7ddfbc41c4f8effa1d2d80ce3ed6a8adb051d11c53023e666",
+      "bytes": 19411
+    },
+    "tests/test_worldgen.py": {
+      "sha256": "f56a4edcafea0694b1ca004f4bb60764b00194d20e854298c10a84c423884cec",
+      "bytes": 3902
+    },
+    "tiny_jepa.egg-info/PKG-INFO": {
+      "sha256": "7cbf3ba5cbeb5d0f2ba5604b73902c62c3c8ae4aaa9eba5ceef1c96dd97fb80e",
+      "bytes": 3630
+    },
+    "tiny_jepa.egg-info/SOURCES.txt": {
+      "sha256": "ad2fa0f8d546ca2f22197f3ac7d6f53a727bdd1217645fe04ed19203a84daef7",
+      "bytes": 404
+    },
+    "tiny_jepa.egg-info/dependency_links.txt": {
+      "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+      "bytes": 2
+    },
+    "tiny_jepa.egg-info/requires.txt": {
+      "sha256": "c8173dd94fd0be1188771fd6e1b7583fda68fc06b6075ff32cabc4d30b4d6c8a",
+      "bytes": 77
+    },
+    "tiny_jepa.egg-info/top_level.txt": {
+      "sha256": "274b4c633c39e9e10dacd26f73dda708ccfb0849d547cdfd67b2356e1f84c6d7",
+      "bytes": 11
+    },
+    "tiny_jepa/__init__.py": {
+      "sha256": "fa45eb514917f9d816fc9a054ce632fa56bbe590b83dce97f3d0118a94554d31",
+      "bytes": 804
+    },
+    "tiny_jepa/_orby.py": {
+      "sha256": "c3984725d7e2afc657f800123c268fb83f9b025b4a02ca9918d1d89ac7c53c6f",
+      "bytes": 5957
+    },
+    "tiny_jepa/bench/SPEC.md": {
+      "sha256": "d02b0293c14328d71e00045a0c552c427bd6fe536b73153ab7f801afbfe2a402",
+      "bytes": 6186
+    },
+    "tiny_jepa/bench/__init__.py": {
+      "sha256": "c9d5cf2f1927181af88aae2093f3d7b0d0d7526bcd4b34b8ea17865eed371e37",
+      "bytes": 2152
+    },
+    "tiny_jepa/bench/envs.py": {
+      "sha256": "06033cf3dfa14e15e5491ccff6e87a580454d243b8314afd3b08a56530367e11",
+      "bytes": 3870
+    },
+    "tiny_jepa/bench/probes.py": {
+      "sha256": "c68436c37d106fae67b59a5b9f93257c6b7a0328109bacee84efa51c5d3ba8eb",
+      "bytes": 7956
+    },
+    "tiny_jepa/checkpoints/arm_v1.npz": {
+      "sha256": "89a448276039ab12961608d017cea516c6c88db59f7edb359612bab6b3f9b5c9",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/arm_v2.npz": {
+      "sha256": "9ede6ef69beb684ce1424173f9459aec09577e5fc5570373faf974e7da81b3a9",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/heightfield_v1.npz": {
+      "sha256": "018c9c80177d8c2d3f267fbe65ceb818091bc8985b44c808be652b61c407841c",
+      "bytes": 604378
+    },
+    "tiny_jepa/checkpoints/maze_rollout.npz": {
+      "sha256": "03312b8c715c42db45a3570910a84baac39b91e78bf065413711ff9d21ba28c8",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/maze_sigreg.npz": {
+      "sha256": "e8dda94fcfa65cf23270e1f40cdf406b9c9e227be9cf4eb49c82b1c2512f6336",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/maze_temporal.npz": {
+      "sha256": "1fb140092489eb9e481656d30d033ac893e28d8e22bbc7504d0e2617edf8958c",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/maze_v1.npz": {
+      "sha256": "8a7663f1b52403073e3d10a5e14c47e08d8197cd797a9e9d372ffaeb7f15c1ae",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/multi_v1.npz": {
+      "sha256": "67d7801bc1a28232e0d2b66808b6ff06acf4bde2117d102016b7f5b540c53d46",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/orby_hier_v1_slow.npz": {
+      "sha256": "f9b3c26ba9be5d8cd632ff35891f94f7d8e2218578a8a8526cfa0bb6bdb17d35",
+      "bytes": 10768
+    },
+    "tiny_jepa/checkpoints/orby_v1.npz": {
+      "sha256": "1b187120e7624fca910ed709f8127b82a8f70bdb0d6403cac6e7dbe6a5c776ab",
+      "bytes": 885594
+    },
+    "tiny_jepa/checkpoints/roam_completion_v1.npz": {
+      "sha256": "c34c63fc7b85355337919fcbf0b671b7cf2562bd7e5ac68588bed9d066571adc",
+      "bytes": 168410
+    },
+    "tiny_jepa/checkpoints/slice_v1.npz": {
+      "sha256": "a90ec92cdfe23795c2baca1e4b4b52f3ed8f87c76e57ee3a0fb718875a7d9ec0",
+      "bytes": 472794
+    },
+    "tiny_jepa/checkpoints/value_maze.npz": {
+      "sha256": "0f50defef1312d46773307e7c1b9c310e7f2bf26f0245dae75eaa0c3dd94c86b",
+      "bytes": 18166
+    },
+    "tiny_jepa/checkpoints/voxel_v1.npz": {
+      "sha256": "d052919e3f121bf41768b23bad47da909fae3f164b89cbbc5f634881c774f038",
+      "bytes": 8690394
+    },
+    "tiny_jepa/checkpoints/worldgen_v1.npz": {
+      "sha256": "efd0a20db44fca1a427b6422427356e22d7aaa251d4a8c2c92f1acfdca75cfe0",
+      "bytes": 342022
+    },
+    "tiny_jepa/envs.py": {
+      "sha256": "9dccae7f514ea5fed4a2d510ae884b01160a2bcb6bca0533408165f194a149ec",
+      "bytes": 2405
+    },
+    "tiny_jepa/envs_arm.py": {
+      "sha256": "70ceffd7393ef7c659747054d8bcd45e5a4106fb90d36be64e6b901b1357f7ba",
+      "bytes": 7608
+    },
+    "tiny_jepa/envs_newworlds.py": {
+      "sha256": "1d2cd2528686fd023a70d54a6c6c3fa33763980120b53cbb691fd0c260c2b9f7",
+      "bytes": 6389
+    },
+    "tiny_jepa/export_onnx.py": {
+      "sha256": "a35c43d940b2243735f8b6b0e3740717924029b0c0564fd6d2f0a860ff31816d",
+      "bytes": 3488
+    },
+    "tiny_jepa/hjepa.py": {
+      "sha256": "9970e7227f4d9ffcf7ea21558b1c250e0a0cf45b4f58c62943c6788deccdd209",
+      "bytes": 12940
+    },
+    "tiny_jepa/model.py": {
+      "sha256": "843b6008358cb44e3dcc93b180fa5ead82ede351145f461ec6df213c8c8db75d",
+      "bytes": 8332
+    },
+    "tiny_jepa/nn.py": {
+      "sha256": "9285ffaefbf876b6b783804cddd90ae4e7ffeb98712af93769d81eadec70f33d",
+      "bytes": 5707
+    },
+    "tiny_jepa/planning.py": {
+      "sha256": "665b948923e11ec0ade89b7a51300ac85890499c8c851bf2f511fd866ade3ade",
+      "bytes": 4831
+    },
+    "tiny_jepa/planning_gwmr.py": {
+      "sha256": "7a22a9b557a2896e8c4dbae76b35b3ff6eeab81da54091c5843de7c3b36b40c6",
+      "bytes": 9709
+    },
+    "tiny_jepa/planning_latent.py": {
+      "sha256": "4ed4c6461a68c4403668a9448d4e3805852b58f7f23a534c14858c8068569374",
+      "bytes": 13112
+    },
+    "tiny_jepa/sadl.py": {
+      "sha256": "4c12ae862bfcfd2635939c5bfbdca22365e40e3894600892c4b29e69cf447d9f",
+      "bytes": 17546
+    },
+    "tiny_jepa/sigreg.py": {
+      "sha256": "7ce87f97be343c8a079dfbd074c5134f5b4f0320adb191be140806719e10c4a1",
+      "bytes": 3080
+    },
+    "tiny_jepa/train.py": {
+      "sha256": "80f37b256dd0a93a7709190b5f3f9f47d47aa52baf56bb30449c404fb03f9d01",
+      "bytes": 24121
+    },
+    "tiny_jepa/value_head.py": {
+      "sha256": "874973af99aa163537e49c2d80fbce292a9b021b3a48f4cfcc519cd142c3f8a2",
+      "bytes": 2697
+    },
+    "tiny_jepa/worldgen/__init__.py": {
+      "sha256": "2dcb9e155bf147d51f8c0668d776b954905acfca3d9687d32944aa8f48fdacfb",
+      "bytes": 1650
+    },
+    "tiny_jepa/worldgen/diffusion.py": {
+      "sha256": "6659c20fce863fab738dfe27500659e8ef351ec786d8f42cb8344633df365c41",
+      "bytes": 6668
+    },
+    "tiny_jepa/worldgen/env.py": {
+      "sha256": "5b46a9014b4f79fdc3e2c10a308965cfd3239ffdb556081ecad1769ac5150384",
+      "bytes": 6624
+    },
+    "tiny_jepa/worldgen/maps.py": {
+      "sha256": "ecd4c556aa2e5a45db7dc9e71d3573b84e38f335c62fa4939409b545484782fb",
+      "bytes": 5974
+    },
+    "tiny_jepa/worldgen/roam.py": {
+      "sha256": "88377a0acfe4cf0798f8c24ebe4af2ce7dd0c428a00f20fad2573d91be9a203f",
+      "bytes": 12897
+    }
+  },
+  "notes": "Untracked files are additionally archived in workspace_snapshot.tar.gz; tracked files are recoverable from git_head + tracked.patch."
+}

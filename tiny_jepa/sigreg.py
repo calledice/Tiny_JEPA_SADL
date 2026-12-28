@@ -34,6 +34,14 @@ class SIGReg:
         self.dim = dim
         self.m = m
 
+    def loss(self, z):
+        """Distribution energy of ``z`` without requesting its gradient."""
+        z = np.asarray(z, dtype=np.float32)
+        P = z @ self.R
+        mu = P.mean(axis=0)
+        std = np.sqrt(P.var(axis=0) + 1e-8)
+        return float(np.mean(mu ** 2 + (std - 1.0) ** 2))
+
     def loss_and_grad(self, z):
         """z: (B, D) encoder latents. Returns (loss: float, grad: (B, D))
         with grad = dL/dz, ready to add into the encoder's backward input."""
@@ -63,3 +71,44 @@ class SIGReg:
             "std_mean": float(P.std(axis=0).mean()),
             "std_std": float(P.std(axis=0).std()),
         }
+
+
+class NormalizedSIGReg:
+    """Scale-invariant demand regularizer for small-magnitude channels.
+
+    ``D(z) = SIGReg.loss(z / rms(z))`` with ``rms(z) = sqrt(mean(z^2) + eps)``.
+    ``D(0) = SIGReg.loss(0) = 1.0`` is the well-defined complete-collapse
+    reference SADL needs.  Raw :class:`SIGReg` asks every random projection to
+    have standard deviation 1; that demand is aligned with encoder-scale
+    latents but would inflate a small residual (for example an action-effect
+    residual ``delta``) by an order of magnitude and fight the prediction loss.
+    Normalizing the input removes that scale conflict while keeping SIGReg's
+    shape (isotropy/zero-mean) demand.  It exposes ``loss`` and
+    ``loss_and_grad`` like :class:`SIGReg`.
+    """
+
+    def __init__(self, dim, m=128, seed=0, eps=1e-8):
+        self.dim = int(dim)
+        self.m = int(m)
+        self.eps = float(eps)
+        self.base = SIGReg(self.dim, m=self.m, seed=seed)
+        self.R = self.base.R
+
+    def _normalize(self, z):
+        z = np.asarray(z, dtype=np.float32)
+        rms = float(np.sqrt(np.mean(z.astype(np.float64) ** 2) + self.eps))
+        return (z / rms).astype(np.float32), rms
+
+    def loss(self, z):
+        u, _ = self._normalize(z)
+        return self.base.loss(u)
+
+    def loss_and_grad(self, z):
+        """Return ``(loss, dloss/dz)``; gradient accounts for the RMS norm."""
+        u, rms = self._normalize(z)
+        loss, g_u = self.base.loss_and_grad(u)
+        g_u = g_u.astype(np.float64)
+        u64 = u.astype(np.float64)
+        dot = float(np.sum(g_u * u64)) / u64.size
+        g_z = (g_u - dot * u64) / rms
+        return loss, g_z.astype(np.float32)

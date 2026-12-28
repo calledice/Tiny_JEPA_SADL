@@ -25,7 +25,7 @@ Typical workflow::
 import json
 import numpy as np
 
-from .nn import MLP
+from .nn import MLP, ResidualMLP
 
 CANVAS = 32
 PATCH = 8
@@ -87,9 +87,11 @@ def one_hot(actions, n=N_ACTIONS):
 class TinyJEPA:
     """Action-conditioned JEPA world model."""
 
-    def __init__(self, latent_dim=LATENT_DIM, n_actions=N_ACTIONS, seed=0):
+    def __init__(self, latent_dim=LATENT_DIM, n_actions=N_ACTIONS, seed=0,
+                 pred_residual=False):
         self.latent_dim = latent_dim
         self.n_actions = n_actions
+        self.pred_residual = bool(pred_residual)
         arch = {k: ([1024, 128, 64, latent_dim] if k == "enc"
                     else [latent_dim + n_actions, 64, latent_dim] if k == "pred"
                     else [latent_dim + n_actions, 64, 1] if k == "reward"
@@ -97,8 +99,16 @@ class TinyJEPA:
                     else [latent_dim, latent_dim, 2])
                 for k in SUBJECTS}
         self.arch = arch
-        self.nets = {k: MLP(v, seed=seed + i)
-                     for i, (k, v) in enumerate(arch.items())}
+        self.nets = {}
+        for i, (k, v) in enumerate(arch.items()):
+            if k == "pred" and self.pred_residual:
+                # Same parameter shapes / checkpoint keys as MLP; the skip
+                # adds the input latent z to the predictor output.
+                self.nets[k] = ResidualMLP(v, seed=seed + i,
+                                           skip_dim=latent_dim)
+            else:
+                self.nets[k] = MLP(v, seed=seed + i)
+        self.hidden_dim = arch["enc"][-2]
 
     # ---- core JEPA ops -------------------------------------------------
     def encode(self, frame):
@@ -108,6 +118,145 @@ class TinyJEPA:
     def encode_batch(self, frames):
         """(B,32,32) -> (B,latent_dim)."""
         return self.nets["enc"].forward(to_patches(frames))
+
+    def encode_with_hidden(self, frame):
+        """(32,32) frame -> (hidden representation H, latent output Z)."""
+        h, z = self.encode_with_hidden_batch(frame[None])
+        return h[0], z[0]
+
+    def encode_with_hidden_batch(self, frames):
+        """(B,32,32) -> (H:(B,hidden_dim), Z:(B,latent_dim)).
+
+        H is the final hidden activation (the encoder representation); Z is
+        the final output (the projected latent used by prediction, reward and
+        the output regularizer).  H is the site SADL's supply constraint
+        writes to.
+        """
+        return self.nets["enc"].forward_with_hidden(to_patches(frames))
+
+    def predict_batch(self, z, actions):
+        """Batched predictor step: z (D,) or (B,D), actions (B,) or scalar.
+
+        Returns the predictor's output latent ``Z_pred`` with shape (D,) for a
+        single latent or (B,D) for a batch.  The forward pass is identical to
+        ``nets['pred'].forward(concat([z, one_hot(action)]))``.
+        """
+        z = np.asarray(z, dtype=np.float32)
+        single = z.ndim == 1
+        if single:
+            z = z[None]
+        if z.ndim != 2 or z.shape[1] != self.latent_dim:
+            raise ValueError(
+                f"z must have shape (D,) or (B,{self.latent_dim}), "
+                f"got {z.shape}")
+        actions = np.asarray(actions, dtype=int).ravel()
+        if actions.shape[0] != z.shape[0]:
+            raise ValueError(
+                f"expected {z.shape[0]} actions, got {actions.shape[0]}")
+        if actions.size and (actions.min() < 0
+                             or actions.max() >= self.n_actions):
+            raise ValueError("actions must be in [0, n_actions)")
+        x = np.concatenate(
+            [z, one_hot(actions, self.n_actions)], axis=1)
+        out = self.nets["pred"].forward(x)
+        return out[0] if single else out
+
+    def predict_with_hidden_batch(self, z, actions):
+        """Return predictor hidden representation H_pred and output Z_pred.
+
+        H_pred is the post-ReLU final hidden activation of the predictor MLP
+        ((B, 64) for the default width) and Z_pred is its output latent
+        ((B, latent_dim)).  The forward pass is identical to
+        ``predict_batch``; exposing the two sites lets one-sided geometric
+        gradients (for example SIGReg demand / SADL supply) be written to the
+        predictor's hidden site without changing the output projection's
+        ordinary gradients or adding parameters.
+        """
+        z = np.asarray(z, dtype=np.float32)
+        if z.ndim != 2 or z.shape[1] != self.latent_dim:
+            raise ValueError(
+                f"z must have shape (B,{self.latent_dim}), got {z.shape}")
+        actions = np.asarray(actions, dtype=int).ravel()
+        if actions.shape[0] != z.shape[0]:
+            raise ValueError(
+                f"expected {z.shape[0]} actions, got {actions.shape[0]}")
+        if actions.size and (actions.min() < 0
+                             or actions.max() >= self.n_actions):
+            raise ValueError("actions must be in [0, n_actions)")
+        x = np.concatenate(
+            [z, one_hot(actions, self.n_actions)], axis=1)
+        return self.nets["pred"].forward_with_hidden(x)
+
+    def predict_with_residual_batch(self, z, actions):
+        """Return ``(H_pred, delta, Z_pred)`` of a residual predictor.
+
+        ``Z_pred = z + delta``; requires a model built with
+        ``pred_residual=True``.  This is the predictor's action-residual
+        channel exposed for diagnostics and the residual-site SADL geometry.
+        """
+        if not self.pred_residual:
+            raise ValueError(
+                "predict_with_residual_batch requires pred_residual=True")
+        z = np.asarray(z, dtype=np.float32)
+        if z.ndim != 2 or z.shape[1] != self.latent_dim:
+            raise ValueError(
+                f"z must have shape (B,{self.latent_dim}), got {z.shape}")
+        actions = np.asarray(actions, dtype=int).ravel()
+        if actions.shape[0] != z.shape[0]:
+            raise ValueError(
+                f"expected {z.shape[0]} actions, got {actions.shape[0]}")
+        if actions.size and (actions.min() < 0
+                             or actions.max() >= self.n_actions):
+            raise ValueError("actions must be in [0, n_actions)")
+        x = np.concatenate([z, one_hot(actions, self.n_actions)], axis=1)
+        return self.nets["pred"].forward_residual(x)
+
+    def imagine_batch(self, z0, action_seqs, return_hidden=False):
+        """Batched imagination: z0 (D,) or (K,D), action_seqs (K,H).
+
+        Returns ``(K,H,latent_dim)`` imagined latents.  With
+        ``return_hidden=True`` returns ``(traj, hidden_traj)`` where
+        ``hidden_traj`` is ``(K,H,predictor_hidden_dim)``.  The rollout uses
+        only the learned predictor and the supplied candidate actions; no
+        environment state, coordinates or perception heads are touched.
+        """
+        action_seqs = np.asarray(action_seqs, dtype=int)
+        if action_seqs.ndim != 2:
+            raise ValueError("action_seqs must have shape (K,H)")
+        K, H = action_seqs.shape
+        if action_seqs.size and (action_seqs.min() < 0
+                                 or action_seqs.max() >= self.n_actions):
+            raise ValueError("action_seqs entries must be in [0, n_actions)")
+        z0 = np.asarray(z0, dtype=np.float32)
+        if z0.ndim == 1:
+            if z0.shape[0] != self.latent_dim:
+                raise ValueError("z0 width does not match latent_dim")
+            Z = np.tile(z0, (K, 1)).astype(np.float32)
+        elif z0.ndim == 2:
+            if z0.shape != (K, self.latent_dim):
+                raise ValueError(
+                    f"z0 shape {z0.shape} does not match (K,latent_dim)")
+            Z = z0.astype(np.float32).copy()
+        else:
+            raise ValueError("z0 must be (D,) or (K,D)")
+        D = self.latent_dim
+        traj = np.empty((K, H, D), dtype=np.float32)
+        hidden = (np.empty((K, H, self.nets["pred"].sizes[-2]),
+                           dtype=np.float32) if return_hidden else None)
+        pred = self.nets["pred"]
+        for t in range(H):
+            x = np.concatenate(
+                [Z, one_hot(action_seqs[:, t], self.n_actions)], axis=1)
+            if return_hidden:
+                h_t, Z = pred.forward_with_hidden(x)
+                hidden[:, t] = h_t
+            else:
+                Z = pred.forward(x)
+            Z = Z.astype(np.float32)
+            traj[:, t] = Z
+        if return_hidden:
+            return traj, hidden
+        return traj
 
     def imagine(self, z, actions):
         """Roll the predictor forward: z (latent_dim,), actions (list of int)
@@ -174,6 +323,7 @@ class TinyJEPA:
         config = json.dumps({
             "latent_dim": self.latent_dim, "n_actions": self.n_actions,
             "arch": self.arch, "subjects": list(SUBJECTS),
+            "pred_residual": self.pred_residual,
         })
         np.savez(path, config=np.array(config),
                  **{k: np.asarray(v) for k, v in arrays.items()})
@@ -184,7 +334,8 @@ class TinyJEPA:
         data = np.load(path, allow_pickle=True)
         config = json.loads(str(data["config"]))
         model = cls(latent_dim=config["latent_dim"],
-                    n_actions=config["n_actions"], seed=0)
+                    n_actions=config["n_actions"], seed=0,
+                    pred_residual=bool(config.get("pred_residual", False)))
         for name in config["subjects"]:
             params = {}
             for key in data.files:

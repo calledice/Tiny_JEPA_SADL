@@ -1,0 +1,1613 @@
+{
+ "note": "development screening on held-out seeds; not the pre-registered test",
+ "seeds": [
+  100,
+  101,
+  102
+ ],
+ "steps": 600,
+ "batch": 128,
+ "arms": {
+  "baseline": {
+   "kwargs": {},
+   "runs": [
+    {
+     "seed": 100,
+     "train_seconds": 9.446553230285645,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 1.0748920440673828,
+      "final_mse": 0.03750889003276825
+     },
+     "metrics": {
+      "pred_mse_1step": 0.2359028458595276,
+      "copy_latent_mse_1step": 0.2005246877670288,
+      "pred_norm_mse": 1.176427942546413,
+      "latent_value_cem_pellets_per_episode": 0.3333333333333333,
+      "latent_value_cem_mean_distance_px": 15.448219826402479,
+      "action_explained_latent_variance_fraction": 0.006978338247598304,
+      "predictor_action_to_state_variance_ratio": 0.009276650766308289,
+      "value_real_corr": 0.5486163207850145,
+      "value_imag1_corr": 0.25621027185309747,
+      "z_effective_rank": 3.699352073449847,
+      "pred_z_effective_rank": 3.564717552489488,
+      "pred_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 101,
+     "train_seconds": 8.429124593734741,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 7.591660022735596,
+      "final_mse": 0.037273943424224854
+     },
+     "metrics": {
+      "pred_mse_1step": 0.266035258769989,
+      "copy_latent_mse_1step": 0.2456078976392746,
+      "pred_norm_mse": 1.0831706200291498,
+      "latent_value_cem_pellets_per_episode": 0.20833333333333334,
+      "latent_value_cem_mean_distance_px": 17.119776549034196,
+      "action_explained_latent_variance_fraction": 0.005237780183881879,
+      "predictor_action_to_state_variance_ratio": 0.006090875395832222,
+      "value_real_corr": 0.5916387381720596,
+      "value_imag1_corr": 0.35706020222943435,
+      "z_effective_rank": 1.8979001596097125,
+      "pred_z_effective_rank": 1.9686401780511371,
+      "pred_bridge_active": 0.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 102,
+     "train_seconds": 8.93411111831665,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 1.874551773071289,
+      "final_mse": 0.03612278401851654
+     },
+     "metrics": {
+      "pred_mse_1step": 0.23586836457252502,
+      "copy_latent_mse_1step": 0.20873276889324188,
+      "pred_norm_mse": 1.1300016083874298,
+      "latent_value_cem_pellets_per_episode": 0.25,
+      "latent_value_cem_mean_distance_px": 18.167033439318182,
+      "action_explained_latent_variance_fraction": 0.003548839408901383,
+      "predictor_action_to_state_variance_ratio": 0.006102964200626834,
+      "value_real_corr": 0.51707198786322,
+      "value_imag1_corr": 0.34246518534520526,
+      "z_effective_rank": 3.1859430597134053,
+      "pred_z_effective_rank": 3.107995913140956,
+      "pred_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "summary": {
+    "action_explained_latent_variance_fraction": {
+     "mean": 0.005254985946793855,
+     "std": 0.0017148141589874745,
+     "n": 3
+    },
+    "copy_latent_mse_1step": {
+     "mean": 0.21828845143318176,
+     "std": 0.024012647806923,
+     "n": 3
+    },
+    "latent_value_cem_mean_distance_px": {
+     "mean": 16.911676604918288,
+     "std": 1.3713008625023606,
+     "n": 3
+    },
+    "latent_value_cem_pellets_per_episode": {
+     "mean": 0.2638888888888889,
+     "std": 0.06364688465216443,
+     "n": 3
+    },
+    "pred_bridge_active": {
+     "mean": 0.6666666666666666,
+     "std": 0.5773502691896258,
+     "n": 3
+    },
+    "pred_mse_1step": {
+     "mean": 0.24593548973401388,
+     "std": 0.01740691913333451,
+     "n": 3
+    },
+    "pred_norm_mse": {
+     "mean": 1.1298667236543307,
+     "std": 0.046628807578476976,
+     "n": 3
+    },
+    "pred_z_effective_rank": {
+     "mean": 2.880451214560527,
+     "std": 0.8220086305432253,
+     "n": 3
+    },
+    "predictor_action_to_state_variance_ratio": {
+     "mean": 0.007156830120922449,
+     "std": 0.0018358284808917664,
+     "n": 3
+    },
+    "value_imag1_corr": {
+     "mean": 0.31857855314257905,
+     "std": 0.05450326148695741,
+     "n": 3
+    },
+    "value_real_corr": {
+     "mean": 0.552442348940098,
+     "std": 0.03743032101769671,
+     "n": 3
+    },
+    "z_effective_rank": {
+     "mean": 2.9277317642576546,
+     "std": 0.9280689922065457,
+     "n": 3
+    }
+   }
+  },
+  "residual_only": {
+   "kwargs": {
+    "pred_residual": true
+   },
+   "runs": [
+    {
+     "seed": 100,
+     "train_seconds": 9.315911054611206,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 3.9865689277648926,
+      "final_mse": 0.03492577746510506
+     },
+     "metrics": {
+      "pred_mse_1step": 0.24292123317718506,
+      "copy_latent_mse_1step": 0.24007035791873932,
+      "pred_norm_mse": 1.011875165610453,
+      "latent_value_cem_pellets_per_episode": 0.041666666666666664,
+      "latent_value_cem_mean_distance_px": 17.933253295415724,
+      "action_explained_latent_variance_fraction": 0.006724931286852809,
+      "predictor_action_to_state_variance_ratio": 0.004731683555781004,
+      "value_real_corr": 0.5058585508296386,
+      "value_imag1_corr": 0.37825431726781855,
+      "z_effective_rank": 2.051720357978229,
+      "pred_z_effective_rank": 2.176021679465098,
+      "pred_bridge_active": 1.0,
+      "residual_rms": 0.18593300879001617,
+      "latent_rms": 1.327579379081726,
+      "residual_latent_cosine": -0.48664551973342896,
+      "residual_norm_sigreg_loss": 0.10405249893665314,
+      "residual_sadl_loss": 2.897270752479325,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 101,
+     "train_seconds": 9.314046621322632,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 7.23331356048584,
+      "final_mse": 0.04191257059574127
+     },
+     "metrics": {
+      "pred_mse_1step": 0.23280417919158936,
+      "copy_latent_mse_1step": 0.22292841970920563,
+      "pred_norm_mse": 1.0443001367670661,
+      "latent_value_cem_pellets_per_episode": 0.4166666666666667,
+      "latent_value_cem_mean_distance_px": 14.987301380809138,
+      "action_explained_latent_variance_fraction": 0.010854370277049608,
+      "predictor_action_to_state_variance_ratio": 0.005009238449851014,
+      "value_real_corr": 0.38584884755043614,
+      "value_imag1_corr": 0.2259338851634842,
+      "z_effective_rank": 1.9773206771779244,
+      "pred_z_effective_rank": 2.0940372271997445,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.20605477690696716,
+      "latent_rms": 1.566562533378601,
+      "residual_latent_cosine": -0.39555633068084717,
+      "residual_norm_sigreg_loss": 0.12195262312889099,
+      "residual_sadl_loss": 2.5211269248425636,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      2,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 102,
+     "train_seconds": 9.015024900436401,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 0.9325551986694336,
+      "final_mse": 0.03216559439897537
+     },
+     "metrics": {
+      "pred_mse_1step": 0.2562166452407837,
+      "copy_latent_mse_1step": 0.25627458095550537,
+      "pred_norm_mse": 0.9997739310917779,
+      "latent_value_cem_pellets_per_episode": 0.2916666666666667,
+      "latent_value_cem_mean_distance_px": 15.788855797838444,
+      "action_explained_latent_variance_fraction": 0.0012085117834119696,
+      "predictor_action_to_state_variance_ratio": 0.0035181023443792174,
+      "value_real_corr": 0.6058583787490177,
+      "value_imag1_corr": 0.41970302435820883,
+      "z_effective_rank": 1.6479122998333058,
+      "pred_z_effective_rank": 1.766616602929759,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.17069607973098755,
+      "latent_rms": 1.5839771032333374,
+      "residual_latent_cosine": -0.3966811001300812,
+      "residual_norm_sigreg_loss": 0.12295734137296677,
+      "residual_sadl_loss": 1.9715862884043427,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "summary": {
+    "action_explained_latent_variance_fraction": {
+     "mean": 0.006262604449104796,
+     "std": 0.004839520234330765,
+     "n": 3
+    },
+    "copy_latent_mse_1step": {
+     "mean": 0.23975778619448343,
+     "std": 0.01667527790707426,
+     "n": 3
+    },
+    "latent_rms": {
+     "mean": 1.492706338564555,
+     "std": 0.14326898258813456,
+     "n": 3
+    },
+    "latent_value_cem_mean_distance_px": {
+     "mean": 16.236470158021103,
+     "std": 1.5231307010151334,
+     "n": 3
+    },
+    "latent_value_cem_pellets_per_episode": {
+     "mean": 0.25,
+     "std": 0.19094065395649334,
+     "n": 3
+    },
+    "pred_bridge_active": {
+     "mean": 0.3333333333333333,
+     "std": 0.5773502691896258,
+     "n": 3
+    },
+    "pred_mse_1step": {
+     "mean": 0.2439806858698527,
+     "std": 0.011742134458103001,
+     "n": 3
+    },
+    "pred_norm_mse": {
+     "mean": 1.0186497444897658,
+     "std": 0.02302318260370488,
+     "n": 3
+    },
+    "pred_z_effective_rank": {
+     "mean": 2.0122251698648674,
+     "std": 0.21661726320229105,
+     "n": 3
+    },
+    "predictor_action_to_state_variance_ratio": {
+     "mean": 0.0044196747833370785,
+     "std": 0.0007930219586000588,
+     "n": 3
+    },
+    "residual_bridge_active": {
+     "mean": 1.0,
+     "std": 0.0,
+     "n": 3
+    },
+    "residual_latent_cosine": {
+     "mean": -0.4262943168481191,
+     "std": 0.052268700422493354,
+     "n": 3
+    },
+    "residual_norm_sigreg_loss": {
+     "mean": 0.1163208211461703,
+     "std": 0.010636548409371045,
+     "n": 3
+    },
+    "residual_rms": {
+     "mean": 0.1875612884759903,
+     "std": 0.01773549654076463,
+     "n": 3
+    },
+    "residual_sadl_loss": {
+     "mean": 2.46332798857541,
+     "std": 0.4655410503195798,
+     "n": 3
+    },
+    "value_imag1_corr": {
+     "mean": 0.34129707559650385,
+     "std": 0.10203429869426316,
+     "n": 3
+    },
+    "value_real_corr": {
+     "mean": 0.49918859237636415,
+     "std": 0.11015631944596377,
+     "n": 3
+    },
+    "z_effective_rank": {
+     "mean": 1.8923177783298195,
+     "std": 0.21490545959823643,
+     "n": 3
+    }
+   }
+  },
+  "residual_pred_sigreg_residual": {
+   "kwargs": {
+    "pred_residual": true,
+    "pred_sigreg_weight": 0.03,
+    "pred_sadl_site": "residual"
+   },
+   "runs": [
+    {
+     "seed": 100,
+     "train_seconds": 9.355021953582764,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 5.213378429412842,
+      "final_mse": 0.032688602805137634
+     },
+     "metrics": {
+      "pred_mse_1step": 0.24010100960731506,
+      "copy_latent_mse_1step": 0.23774117231369019,
+      "pred_norm_mse": 1.0099260774676049,
+      "latent_value_cem_pellets_per_episode": 0.16666666666666666,
+      "latent_value_cem_mean_distance_px": 17.23373561403494,
+      "action_explained_latent_variance_fraction": 0.006885676695459475,
+      "predictor_action_to_state_variance_ratio": 0.005111651687617388,
+      "value_real_corr": 0.5124980762431582,
+      "value_imag1_corr": 0.3056418420277099,
+      "z_effective_rank": 2.0416306726429125,
+      "pred_z_effective_rank": 2.1415873705145483,
+      "pred_bridge_active": 1.0,
+      "residual_rms": 0.1865372210741043,
+      "latent_rms": 1.3418551683425903,
+      "residual_latent_cosine": -0.4671548008918762,
+      "residual_norm_sigreg_loss": 0.06840275228023529,
+      "residual_sadl_loss": 2.9547828746350837,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 101,
+     "train_seconds": 9.259641647338867,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 5.487508773803711,
+      "final_mse": 0.042523231357336044
+     },
+     "metrics": {
+      "pred_mse_1step": 0.2311074286699295,
+      "copy_latent_mse_1step": 0.22335003316402435,
+      "pred_norm_mse": 1.034732009644289,
+      "latent_value_cem_pellets_per_episode": 0.4166666666666667,
+      "latent_value_cem_mean_distance_px": 16.23546523949038,
+      "action_explained_latent_variance_fraction": 0.009967686970798528,
+      "predictor_action_to_state_variance_ratio": 0.005175396318080102,
+      "value_real_corr": 0.4852749893325287,
+      "value_imag1_corr": 0.24691496874144328,
+      "z_effective_rank": 1.9210138670280614,
+      "pred_z_effective_rank": 2.0387953412204243,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.20132702589035034,
+      "latent_rms": 1.5667837858200073,
+      "residual_latent_cosine": -0.34678706526756287,
+      "residual_norm_sigreg_loss": 0.0795460194349289,
+      "residual_sadl_loss": 2.6392564903831524,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      3,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 102,
+     "train_seconds": 8.553606986999512,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 1.5309300422668457,
+      "final_mse": 0.03728749230504036
+     },
+     "metrics": {
+      "pred_mse_1step": 0.266607403755188,
+      "copy_latent_mse_1step": 0.2653699517250061,
+      "pred_norm_mse": 1.0046631203802012,
+      "latent_value_cem_pellets_per_episode": 0.3333333333333333,
+      "latent_value_cem_mean_distance_px": 15.968297976066324,
+      "action_explained_latent_variance_fraction": 0.0011374796290312128,
+      "predictor_action_to_state_variance_ratio": 0.003780382594115412,
+      "value_real_corr": 0.6322232322196369,
+      "value_imag1_corr": 0.46812941540547853,
+      "z_effective_rank": 1.530571852513084,
+      "pred_z_effective_rank": 1.638490743380965,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.1763761043548584,
+      "latent_rms": 1.6221200227737427,
+      "residual_latent_cosine": -0.27086931467056274,
+      "residual_norm_sigreg_loss": 0.07662254571914673,
+      "residual_sadl_loss": 1.9107247886502268,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "summary": {
+    "action_explained_latent_variance_fraction": {
+     "mean": 0.005996947765096405,
+     "std": 0.004481687155346585,
+     "n": 3
+    },
+    "copy_latent_mse_1step": {
+     "mean": 0.24215371906757355,
+     "std": 0.021354655595660858,
+     "n": 3
+    },
+    "latent_rms": {
+     "mean": 1.5102529923121135,
+     "std": 0.1484381861863815,
+     "n": 3
+    },
+    "latent_value_cem_mean_distance_px": {
+     "mean": 16.47916627653055,
+     "std": 0.6669900677579376,
+     "n": 3
+    },
+    "latent_value_cem_pellets_per_episode": {
+     "mean": 0.3055555555555556,
+     "std": 0.1272937693043289,
+     "n": 3
+    },
+    "pred_bridge_active": {
+     "mean": 0.3333333333333333,
+     "std": 0.5773502691896258,
+     "n": 3
+    },
+    "pred_mse_1step": {
+     "mean": 0.24593861401081085,
+     "std": 0.018455900862387572,
+     "n": 3
+    },
+    "pred_norm_mse": {
+     "mean": 1.016440402497365,
+     "std": 0.016058077354995252,
+     "n": 3
+    },
+    "pred_z_effective_rank": {
+     "mean": 1.939624485038646,
+     "std": 0.2658057525622182,
+     "n": 3
+    },
+    "predictor_action_to_state_variance_ratio": {
+     "mean": 0.004689143533270968,
+     "std": 0.000787655177015534,
+     "n": 3
+    },
+    "residual_bridge_active": {
+     "mean": 1.0,
+     "std": 0.0,
+     "n": 3
+    },
+    "residual_latent_cosine": {
+     "mean": -0.3616037269433339,
+     "std": 0.0989780183813308,
+     "n": 3
+    },
+    "residual_norm_sigreg_loss": {
+     "mean": 0.07485710581143697,
+     "std": 0.0057776019481285655,
+     "n": 3
+    },
+    "residual_rms": {
+     "mean": 0.18808011710643768,
+     "std": 0.012546813041267152,
+     "n": 3
+    },
+    "residual_sadl_loss": {
+     "mean": 2.501588051222821,
+     "std": 0.535470607114174,
+     "n": 3
+    },
+    "value_imag1_corr": {
+     "mean": 0.3402287420582106,
+     "std": 0.11459122171226167,
+     "n": 3
+    },
+    "value_real_corr": {
+     "mean": 0.543332099265108,
+     "std": 0.0781760785259195,
+     "n": 3
+    },
+    "z_effective_rank": {
+     "mean": 1.8310721307280193,
+     "std": 0.26713744843174425,
+     "n": 3
+    }
+   }
+  },
+  "residual_pred_sadl_latent": {
+   "kwargs": {
+    "pred_residual": true,
+    "pred_sigreg_weight": 0.03,
+    "pred_sadl_weight": 0.01,
+    "pred_sadl_site": "latent"
+   },
+   "runs": [
+    {
+     "seed": 100,
+     "train_seconds": 10.071489334106445,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 2.546900987625122,
+      "final_mse": 0.03601888194680214
+     },
+     "metrics": {
+      "pred_mse_1step": 0.22523830831050873,
+      "copy_latent_mse_1step": 0.21967637538909912,
+      "pred_norm_mse": 1.0253187577023615,
+      "latent_value_cem_pellets_per_episode": 0.2916666666666667,
+      "latent_value_cem_mean_distance_px": 17.266408014074443,
+      "action_explained_latent_variance_fraction": 0.007249127891623686,
+      "predictor_action_to_state_variance_ratio": 0.005783267234608435,
+      "value_real_corr": 0.5053279815277848,
+      "value_imag1_corr": 0.3561212867337531,
+      "z_effective_rank": 2.3750964120134292,
+      "pred_z_effective_rank": 2.5613536346179284,
+      "pred_bridge_active": 1.0,
+      "residual_rms": 0.19770415127277374,
+      "latent_rms": 1.2696188688278198,
+      "residual_latent_cosine": -0.5793887376785278,
+      "residual_norm_sigreg_loss": 0.18181112408638,
+      "residual_sadl_loss": 0.7968448991806775,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 101,
+     "train_seconds": 10.645663499832153,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 5.6340012550354,
+      "final_mse": 0.03923565894365311
+     },
+     "metrics": {
+      "pred_mse_1step": 0.23138673603534698,
+      "copy_latent_mse_1step": 0.21889933943748474,
+      "pred_norm_mse": 1.0570462963933636,
+      "latent_value_cem_pellets_per_episode": 0.16666666666666666,
+      "latent_value_cem_mean_distance_px": 17.058373578019957,
+      "action_explained_latent_variance_fraction": 0.010951579116619148,
+      "predictor_action_to_state_variance_ratio": 0.0056116049328024074,
+      "value_real_corr": 0.451659719839243,
+      "value_imag1_corr": 0.3079599620166627,
+      "z_effective_rank": 2.009841302083665,
+      "pred_z_effective_rank": 2.16290335969365,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.22140184044837952,
+      "latent_rms": 1.5216203927993774,
+      "residual_latent_cosine": -0.48975369334220886,
+      "residual_norm_sigreg_loss": 0.1930898278951645,
+      "residual_sadl_loss": 1.3482987191877296,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 102,
+     "train_seconds": 10.702040195465088,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 0.9039837718009949,
+      "final_mse": 0.03659789636731148
+     },
+     "metrics": {
+      "pred_mse_1step": 0.25208401679992676,
+      "copy_latent_mse_1step": 0.24795138835906982,
+      "pred_norm_mse": 1.0166670913528917,
+      "latent_value_cem_pellets_per_episode": 0.3333333333333333,
+      "latent_value_cem_mean_distance_px": 16.935574371665833,
+      "action_explained_latent_variance_fraction": 0.0009387120698866047,
+      "predictor_action_to_state_variance_ratio": 0.004056007548186858,
+      "value_real_corr": 0.5553100745349959,
+      "value_imag1_corr": 0.37954710628747484,
+      "z_effective_rank": 1.6891527858166642,
+      "pred_z_effective_rank": 1.8593343484489253,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.19552823901176453,
+      "latent_rms": 1.561800241470337,
+      "residual_latent_cosine": -0.45732617378234863,
+      "residual_norm_sigreg_loss": 0.2188132107257843,
+      "residual_sadl_loss": 0.6181511752510819,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "summary": {
+    "action_explained_latent_variance_fraction": {
+     "mean": 0.006379806359376479,
+     "std": 0.005062723236431861,
+     "n": 3
+    },
+    "copy_latent_mse_1step": {
+     "mean": 0.22884236772855124,
+     "std": 0.01655345729177788,
+     "n": 3
+    },
+    "latent_rms": {
+     "mean": 1.451013167699178,
+     "std": 0.15837147409517607,
+     "n": 3
+    },
+    "latent_value_cem_mean_distance_px": {
+     "mean": 17.086785321253412,
+     "std": 0.1672367935070205,
+     "n": 3
+    },
+    "latent_value_cem_pellets_per_episode": {
+     "mean": 0.2638888888888889,
+     "std": 0.08673608331108887,
+     "n": 3
+    },
+    "pred_bridge_active": {
+     "mean": 0.3333333333333333,
+     "std": 0.5773502691896258,
+     "n": 3
+    },
+    "pred_mse_1step": {
+     "mean": 0.23623635371526083,
+     "std": 0.014064569307508228,
+     "n": 3
+    },
+    "pred_norm_mse": {
+     "mean": 1.033010715149539,
+     "std": 0.021260167143087295,
+     "n": 3
+    },
+    "pred_z_effective_rank": {
+     "mean": 2.1945304475868346,
+     "std": 0.3520766593439014,
+     "n": 3
+    },
+    "predictor_action_to_state_variance_ratio": {
+     "mean": 0.005150293238532566,
+     "std": 0.0009515581251488918,
+     "n": 3
+    },
+    "residual_bridge_active": {
+     "mean": 1.0,
+     "std": 0.0,
+     "n": 3
+    },
+    "residual_latent_cosine": {
+     "mean": -0.5088228682676951,
+     "std": 0.06322612158341916,
+     "n": 3
+    },
+    "residual_norm_sigreg_loss": {
+     "mean": 0.19790472090244293,
+     "std": 0.018965125887300344,
+     "n": 3
+    },
+    "residual_rms": {
+     "mean": 0.2048780769109726,
+     "std": 0.014351296792346204,
+     "n": 3
+    },
+    "residual_sadl_loss": {
+     "mean": 0.9210982645398297,
+     "std": 0.3806021979462099,
+     "n": 3
+    },
+    "value_imag1_corr": {
+     "mean": 0.34787611834596355,
+     "std": 0.0364988617290974,
+     "n": 3
+    },
+    "value_real_corr": {
+     "mean": 0.504099258634008,
+     "std": 0.051836100616280106,
+     "n": 3
+    },
+    "z_effective_rank": {
+     "mean": 2.0246968333045863,
+     "std": 0.3432130237707824,
+     "n": 3
+    }
+   }
+  },
+  "residual_pred_sadl_residual": {
+   "kwargs": {
+    "pred_residual": true,
+    "pred_sigreg_weight": 0.03,
+    "pred_sadl_weight": 0.01,
+    "pred_sadl_site": "residual"
+   },
+   "runs": [
+    {
+     "seed": 100,
+     "train_seconds": 10.0116286277771,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 2.306457281112671,
+      "final_mse": 0.03460299223661423
+     },
+     "metrics": {
+      "pred_mse_1step": 0.2193877398967743,
+      "copy_latent_mse_1step": 0.21510538458824158,
+      "pred_norm_mse": 1.0199081734598605,
+      "latent_value_cem_pellets_per_episode": 0.4166666666666667,
+      "latent_value_cem_mean_distance_px": 17.716368535101015,
+      "action_explained_latent_variance_fraction": 0.007880755995392952,
+      "predictor_action_to_state_variance_ratio": 0.006251570078660558,
+      "value_real_corr": 0.46554847302702623,
+      "value_imag1_corr": 0.35728088958281917,
+      "z_effective_rank": 2.3840679610987014,
+      "pred_z_effective_rank": 2.471766809944487,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.1799071878194809,
+      "latent_rms": 1.27613365650177,
+      "residual_latent_cosine": -0.4653611183166504,
+      "residual_norm_sigreg_loss": 0.06313693523406982,
+      "residual_sadl_loss": 0.3827857956757379,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 101,
+     "train_seconds": 11.095114707946777,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 5.344285488128662,
+      "final_mse": 0.03955453634262085
+     },
+     "metrics": {
+      "pred_mse_1step": 0.2118377983570099,
+      "copy_latent_mse_1step": 0.20196661353111267,
+      "pred_norm_mse": 1.0488753297058009,
+      "latent_value_cem_pellets_per_episode": 0.2916666666666667,
+      "latent_value_cem_mean_distance_px": 17.266582013736045,
+      "action_explained_latent_variance_fraction": 0.010594608715302711,
+      "predictor_action_to_state_variance_ratio": 0.006780909332019539,
+      "value_real_corr": 0.5483985949283283,
+      "value_imag1_corr": 0.3532412358905767,
+      "z_effective_rank": 2.2316900385484155,
+      "pred_z_effective_rank": 2.3567090665621953,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.19700567424297333,
+      "latent_rms": 1.4414234161376953,
+      "residual_latent_cosine": -0.37051916122436523,
+      "residual_norm_sigreg_loss": 0.06674395501613617,
+      "residual_sadl_loss": 0.6108842572259684,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 102,
+     "train_seconds": 10.92502236366272,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 1.7080327272415161,
+      "final_mse": 0.037662625312805176
+     },
+     "metrics": {
+      "pred_mse_1step": 0.2364008128643036,
+      "copy_latent_mse_1step": 0.23782292008399963,
+      "pred_norm_mse": 0.9940203104932285,
+      "latent_value_cem_pellets_per_episode": 0.4166666666666667,
+      "latent_value_cem_mean_distance_px": 15.418732998468997,
+      "action_explained_latent_variance_fraction": 0.0008468836020548709,
+      "predictor_action_to_state_variance_ratio": 0.0038505301210691577,
+      "value_real_corr": 0.591775705691449,
+      "value_imag1_corr": 0.4485439588884434,
+      "z_effective_rank": 1.55703169791555,
+      "pred_z_effective_rank": 1.663953467406122,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.15899056196212769,
+      "latent_rms": 1.5327088832855225,
+      "residual_latent_cosine": -0.2799668312072754,
+      "residual_norm_sigreg_loss": 0.07666397094726562,
+      "residual_sadl_loss": 0.2063253824611104,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1,
+      0,
+      1,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "summary": {
+    "action_explained_latent_variance_fraction": {
+     "mean": 0.006440749437583511,
+     "std": 0.005030879683093336,
+     "n": 3
+    },
+    "copy_latent_mse_1step": {
+     "mean": 0.21829830606778464,
+     "std": 0.018140141691413182,
+     "n": 3
+    },
+    "latent_rms": {
+     "mean": 1.4167553186416626,
+     "std": 0.13005421187081498,
+     "n": 3
+    },
+    "latent_value_cem_mean_distance_px": {
+     "mean": 16.800561182435352,
+     "std": 1.2176468396884286,
+     "n": 3
+    },
+    "latent_value_cem_pellets_per_episode": {
+     "mean": 0.375,
+     "std": 0.07216878364870323,
+     "n": 3
+    },
+    "pred_bridge_active": {
+     "mean": 0.0,
+     "std": 0.0,
+     "n": 3
+    },
+    "pred_mse_1step": {
+     "mean": 0.22254211703936258,
+     "std": 0.0125816529831991,
+     "n": 3
+    },
+    "pred_norm_mse": {
+     "mean": 1.0209346045529633,
+     "std": 0.02744191053470199,
+     "n": 3
+    },
+    "pred_z_effective_rank": {
+     "mean": 2.1641431146376013,
+     "std": 0.4369803582270263,
+     "n": 3
+    },
+    "predictor_action_to_state_variance_ratio": {
+     "mean": 0.005627669843916418,
+     "std": 0.0015616399095751523,
+     "n": 3
+    },
+    "residual_bridge_active": {
+     "mean": 1.0,
+     "std": 0.0,
+     "n": 3
+    },
+    "residual_latent_cosine": {
+     "mean": -0.371949036916097,
+     "std": 0.09270541425164279,
+     "n": 3
+    },
+    "residual_norm_sigreg_loss": {
+     "mean": 0.06884828706582387,
+     "std": 0.0070047365280948145,
+     "n": 3
+    },
+    "residual_rms": {
+     "mean": 0.17863447467486063,
+     "std": 0.019039486324286488,
+     "n": 3
+    },
+    "residual_sadl_loss": {
+     "mean": 0.3999984784542722,
+     "std": 0.20282795202850581,
+     "n": 3
+    },
+    "value_imag1_corr": {
+     "mean": 0.3863553614539464,
+     "std": 0.05389476726585573,
+     "n": 3
+    },
+    "value_real_corr": {
+     "mean": 0.5352409245489346,
+     "std": 0.06413401425054542,
+     "n": 3
+    },
+    "z_effective_rank": {
+     "mean": 2.0575965658542223,
+     "std": 0.4401461667230904,
+     "n": 3
+    }
+   }
+  },
+  "residual_pred_sadl_residual_enc": {
+   "kwargs": {
+    "pred_residual": true,
+    "sigreg_weight": 0.03,
+    "sadl_weight": 0.01,
+    "pred_sigreg_weight": 0.03,
+    "pred_sadl_weight": 0.01,
+    "pred_sadl_site": "residual"
+   },
+   "runs": [
+    {
+     "seed": 100,
+     "train_seconds": 12.365939855575562,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 2.6551733016967773,
+      "final_mse": 0.03186129778623581
+     },
+     "metrics": {
+      "pred_mse_1step": 0.1931697577238083,
+      "copy_latent_mse_1step": 0.1855139434337616,
+      "pred_norm_mse": 1.0412681340730607,
+      "latent_value_cem_pellets_per_episode": 0.25,
+      "latent_value_cem_mean_distance_px": 16.68068971174556,
+      "action_explained_latent_variance_fraction": 0.007893070347832487,
+      "predictor_action_to_state_variance_ratio": 0.0074998291260261795,
+      "value_real_corr": 0.5333243662825639,
+      "value_imag1_corr": 0.346435312773925,
+      "z_effective_rank": 2.7638353502358783,
+      "pred_z_effective_rank": 2.8422779036765573,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.17644986510276794,
+      "latent_rms": 1.1252402067184448,
+      "residual_latent_cosine": -0.43275994062423706,
+      "residual_norm_sigreg_loss": 0.04818935692310333,
+      "residual_sadl_loss": 0.35776067970147923,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 101,
+     "train_seconds": 13.152517557144165,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 3.7813313007354736,
+      "final_mse": 0.03875463083386421
+     },
+     "metrics": {
+      "pred_mse_1step": 0.17863582074642181,
+      "copy_latent_mse_1step": 0.1708214282989502,
+      "pred_norm_mse": 1.0457459730040182,
+      "latent_value_cem_pellets_per_episode": 0.16666666666666666,
+      "latent_value_cem_mean_distance_px": 17.217542950563907,
+      "action_explained_latent_variance_fraction": 0.009974150415396177,
+      "predictor_action_to_state_variance_ratio": 0.007975887371024826,
+      "value_real_corr": 0.532312983516465,
+      "value_imag1_corr": 0.3135351508507546,
+      "z_effective_rank": 2.305746341404273,
+      "pred_z_effective_rank": 2.4689545930423877,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.18321068584918976,
+      "latent_rms": 1.1975579261779785,
+      "residual_latent_cosine": -0.3735761344432831,
+      "residual_norm_sigreg_loss": 0.04409743472933769,
+      "residual_sadl_loss": 0.4713483957060427,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "seed": 102,
+     "train_seconds": 12.1205313205719,
+     "value_head_train": {
+      "n_real_latents": 2112,
+      "n_imagined_latents": 3742,
+      "sigma": 8.0,
+      "steps": 1500,
+      "initial_mse": 1.1487005949020386,
+      "final_mse": 0.04000278189778328
+     },
+     "metrics": {
+      "pred_mse_1step": 0.1904142200946808,
+      "copy_latent_mse_1step": 0.18848784267902374,
+      "pred_norm_mse": 1.0102201679868419,
+      "latent_value_cem_pellets_per_episode": 0.5833333333333334,
+      "latent_value_cem_mean_distance_px": 16.759311308253928,
+      "action_explained_latent_variance_fraction": 0.001304588452425537,
+      "predictor_action_to_state_variance_ratio": 0.004855931093334092,
+      "value_real_corr": 0.6004614860268659,
+      "value_imag1_corr": 0.500362356616814,
+      "z_effective_rank": 1.9400851400083696,
+      "pred_z_effective_rank": 2.088697445637028,
+      "pred_bridge_active": 0.0,
+      "residual_rms": 0.14500528573989868,
+      "latent_rms": 1.2867759466171265,
+      "residual_latent_cosine": -0.30778974294662476,
+      "residual_norm_sigreg_loss": 0.0425838865339756,
+      "residual_sadl_loss": 0.2206345411499888,
+      "residual_bridge_active": 1.0
+     },
+     "per_episode_pellets": [
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      2,
+      1,
+      1,
+      0,
+      2,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "summary": {
+    "action_explained_latent_variance_fraction": {
+     "mean": 0.006390603071884733,
+     "std": 0.004525857056284172,
+     "n": 3
+    },
+    "copy_latent_mse_1step": {
+     "mean": 0.18160773813724518,
+     "std": 0.009458825462287431,
+     "n": 3
+    },
+    "latent_rms": {
+     "mean": 1.2031913598378499,
+     "std": 0.0809150820135144,
+     "n": 3
+    },
+    "latent_value_cem_mean_distance_px": {
+     "mean": 16.8858479901878,
+     "std": 0.2899336112173993,
+     "n": 3
+    },
+    "latent_value_cem_pellets_per_episode": {
+     "mean": 0.3333333333333333,
+     "std": 0.22047927592204924,
+     "n": 3
+    },
+    "pred_bridge_active": {
+     "mean": 0.0,
+     "std": 0.0,
+     "n": 3
+    },
+    "pred_mse_1step": {
+     "mean": 0.18740659952163696,
+     "std": 0.0077196610773535785,
+     "n": 3
+    },
+    "pred_norm_mse": {
+     "mean": 1.0324114250213068,
+     "std": 0.019348169860484744,
+     "n": 3
+    },
+    "pred_z_effective_rank": {
+     "mean": 2.4666433141186577,
+     "std": 0.3767955456112295,
+     "n": 3
+    },
+    "predictor_action_to_state_variance_ratio": {
+     "mean": 0.0067772158634616985,
+     "std": 0.001680821001505222,
+     "n": 3
+    },
+    "residual_bridge_active": {
+     "mean": 1.0,
+     "std": 0.0,
+     "n": 3
+    },
+    "residual_latent_cosine": {
+     "mean": -0.37137527267138165,
+     "std": 0.06251416176595218,
+     "n": 3
+    },
+    "residual_norm_sigreg_loss": {
+     "mean": 0.04495689272880554,
+     "std": 0.002899883723614433,
+     "n": 3
+    },
+    "residual_rms": {
+     "mean": 0.16822194556395212,
+     "std": 0.020388407106262003,
+     "n": 3
+    },
+    "residual_sadl_loss": {
+     "mean": 0.34991453885250356,
+     "std": 0.12554095212820002,
+     "n": 3
+    },
+    "value_imag1_corr": {
+     "mean": 0.3867776067471646,
+     "std": 0.09973327787582156,
+     "n": 3
+    },
+    "value_real_corr": {
+     "mean": 0.5553662786086316,
+     "std": 0.039056869086564916,
+     "n": 3
+    },
+    "z_effective_rank": {
+     "mean": 2.3365556105495067,
+     "std": 0.4127384286826389,
+     "n": 3
+    }
+   }
+  }
+ }
+}
