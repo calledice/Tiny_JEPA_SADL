@@ -1742,3 +1742,56 @@ def test_pred_action_swap_golden_and_off_paths_unchanged():
         pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
         pred_sadl_site="residual", **common))
     assert h_swap_sadl != h_roll_sadl
+
+
+def test_history_summary_whitelists_include_action_swap_keys():
+    """v7 recording-gap fix: action_swap/action_swap_acc must be summarized.
+
+    The frozen v7 screening.json is not rewritten; only future runs use the
+    updated whitelist.  Both example summary helpers expose the keys.
+    """
+    import sys
+
+    examples_dir = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "examples")
+    if examples_dir not in sys.path:
+        sys.path.insert(0, examples_dir)
+    import sadl_trial_compare as v1
+    import sadl_v2_compare as v2
+
+    for mod in (v1, v2):
+        assert "action_swap" in mod.HISTORY_KEYS
+        assert "action_swap_acc" in mod.HISTORY_KEYS
+
+    hist = [
+        {"loss": 1.0, "action_swap": 1.4, "action_swap_acc": 0.4},
+        {"loss": 0.5, "action_swap": 1.2, "action_swap_acc": 0.6},
+    ]
+    for mod in (v1, v2):
+        summ = mod._summarize_history(hist)
+        assert set(summ["action_swap"]) == {"mean", "std", "first", "last"}
+        assert summ["action_swap"]["first"] == pytest.approx(1.4)
+        assert summ["action_swap"]["last"] == pytest.approx(1.2)
+        assert summ["action_swap"]["mean"] == pytest.approx(1.3)
+        assert summ["action_swap_acc"]["mean"] == pytest.approx(0.5)
+        # Keys absent from history (e.g. disabled arms) are omitted, not NaN.
+        off = mod._summarize_history([{"loss": 0.5}])
+        assert "action_swap" not in off
+        assert "action_swap_acc" not in off
+
+    # End-to-end: training with pred_action_swap=True records both keys and
+    # the summary helper surfaces them (the v7 gap was exactly this drop).
+    frames, actions, shaped, zeros, _ = _random_data(n_ep=4, ep_len=4, seed=3)
+    hist_live = []
+    train_on_data(
+        frames, actions, shaped, pellet_xy=zeros, agent_xy=zeros,
+        steps=4, batch=8, seed=0, log_every=0, history=hist_live,
+        pred_residual=True, rollout_steps=2, pred_action_swap=True,
+        action_swap_weight=0.1, action_swap_tau=1.0)
+    summ_live = v2._summarize_history(hist_live)
+    assert "action_swap" in summ_live and "action_swap_acc" in summ_live
+    assert summ_live["action_swap"]["last"] == pytest.approx(
+        hist_live[-1]["action_swap"])
+    assert summ_live["action_swap_acc"]["last"] == pytest.approx(
+        hist_live[-1]["action_swap_acc"])
