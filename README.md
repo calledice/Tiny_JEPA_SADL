@@ -293,6 +293,19 @@ checkpoint keys change, it is never used at evaluation/planning time, and
 rollout+SADL paths bitwise identical (golden parameter hashes in
 `tests/test_sadl_v2.py`).
 
+Pre-declared 3-seed screening (`experiments/sadl_trial_v4/`, seeds 106–108)
+compared `rollout`, `rollout_action_aux`, and
+`rollout_action_aux_sadl_residual`. Result: **`NO_GO`** — `action_aux` raises
+`predictor_action_to_state_variance_ratio ↑` (0.0031 → 0.0079, 3/3 seeds) and
+`action_explained_latent_variance_fraction ↑` (0.47% → 0.72%, 3/3 seeds) but
+misses the pre-declared +1 percentage point delta and 1% mean bars, while
+worsening `pred_norm_mse ↓` (1.0367 → 1.1042) and `pellets/episode ↑`
+(0.3472 → 0.2361) against `rollout`. Adding SADL at the residual site recovers
+directionally on `pred_norm_mse ↓` (1.1042 → 1.0734, 2/3 seeds) and
+`pellets/episode ↑` (0.2361 → 0.3889, 2/3 seeds) but stays below the 0.75
+floor and fails the pre-declared 3/3 route and non-inferiority gates. No
+formal seeds 0–9 were run for v4.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
