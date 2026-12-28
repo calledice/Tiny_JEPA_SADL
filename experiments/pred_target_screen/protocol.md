@@ -5,7 +5,9 @@
 - 代码基线 commit：`d901bf769f1c702f0c6730b7453bf91e6815bdb0`
   （`Add opt-in online_stop_grad predictor target and latent geometry diagnostics`）
 - 筛选脚本：`examples/pred_target_screen.py`
-  - 本协议提交时脚本 sha256 记录见文末「预注册哈希」；运行时结果 JSON 再次记录协议与脚本 sha256
+  - 本协议提交时脚本 sha256：`4cc41405c6102e2ffa5febc864f72525fc12d9243ba68e163184ea279c870fcb`
+- 测试文件：`tests/test_pred_target_screen.py`
+  - 本协议提交时测试文件 sha256：`caca4b3f23b0881313c21b9853890e19c16ae41c749a2ce8fad3a3da453c9a38`
 - 依据：`experiments/planner_scoring_screen/report.md`（seeds 118–120 strict-CEM 评分筛选已核验 `NO_GO`，主因在预测器前置链路）；`experiments/sadl_bottleneck_diag/report.md`（预测器失效与评分/target 对齐是当前瓶颈）。
 - 本轮**只做预测器目标对齐这一项**：比较同架构 `ema`（基线 stop-grad EMA target）与 `online_stop_grad`（同一在线编码器 stop-grad 常量 target）；不混入 SADL、action_swap、action_aux 或评分改动。
 
@@ -168,5 +170,9 @@
 ## 8. 预注册哈希（运行前最终提交）
 
 - 协议本文件在运行前的最终 sha256 由脚本运行时写入结果 JSON 的 `protocol_sha256`。
-- 筛选脚本 `examples/pred_target_screen.py` 在运行前的最终 sha256 由脚本写入 `script_sha256`。
-- 测试文件 `tests/test_pred_target_screen.py` 用于校验阈值/哈希/判定分支等实现一致性；不参与实验运行。
+- 筛选脚本 `examples/pred_target_screen.py` 在运行前的最终 sha256：
+  `4cc41405c6102e2ffa5febc864f72525fc12d9243ba68e163184ea279c870fcb`
+  （运行时脚本再次自检并写入 `script_sha256`；运行后不得修改）。
+- 测试文件 `tests/test_pred_target_screen.py` 在运行前的最终 sha256：
+  `caca4b3f23b0881313c21b9853890e19c16ae41c749a2ce8fad3a3da453c9a38`
+  （用于校验阈值/哈希/判定分支等实现一致性；不参与实验运行）。
