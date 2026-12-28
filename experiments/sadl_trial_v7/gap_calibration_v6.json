@@ -1,0 +1,279 @@
+{
+  "experiment": "v7 G_swap absolute threshold calibration on v6 held-out data only (v6 seeds 112-114; v7 seeds 115-117 never touched)",
+  "generated_at_utc": "2026-12-28T10:47:23Z",
+  "script": "examples/sadl_v7_calibrate.py",
+  "script_sha256": "17922985e58c948939c2c8cfb7fa391478823633e8acb2ac66eabfa25fa5425b",
+  "v6_screening_file": "experiments/sadl_trial_v6/screening.json",
+  "v6_screening_sha256": "4cf8c4a60d930146289fc065264bafee8dc9171d6ca5161fdf4a768ff19bd551",
+  "metric_definition": {
+    "name": "predictor_action_swap_mse_gap",
+    "data": "v6 held-out collect_episodes(16, 32, seed=54321)",
+    "transition_draw": "numpy default_rng(777): 1024 episode/step indices; frames[:, t+1] is the next frame",
+    "encoder": "online encoder for z_t and z_next",
+    "predictor": "residual predictor forward(z_t, one_hot(a)) for all 5 candidate actions",
+    "per_sample_error": "err[b, a] = mean_d (pred(z_t[b], a)_d - z_next[b]_d)^2",
+    "gap": "mean_b [ mean_{a' != a_true} err[b, a'] - err[b, a_true] ]",
+    "units": "MSE per latent element, same as pred_mse_1step",
+    "normalized_gap": "gap / copy_latent_mse_1step",
+    "pred_samples": 1024,
+    "pred_seed": 777
+  },
+  "threshold_rule": {
+    "formula": "GAP_ABS = ceil(max(0.02, mean_B + 3 * sample_std_B) * 100) / 100",
+    "floor": 0.02,
+    "k_sd": 3.0,
+    "sd": "sample standard deviation (ddof=1) across seeds 112-114",
+    "B_arm": "rollout_action_aux_encoder_transition_stop_gt_z_t",
+    "note": "A and C gaps are recorded for transparency only; the rule uses B only"
+  },
+  "config": {
+    "arms": {
+      "A_v6_rollout": {
+        "pred_residual": true,
+        "rollout_steps": 4
+      },
+      "B_v6_action_aux_encoder_transition_stop_gt_z_t": {
+        "pred_residual": true,
+        "rollout_steps": 4,
+        "action_aux": true,
+        "action_aux_weight": 0.1,
+        "action_aux_site": "encoder_transition",
+        "action_aux_stop_grad_z_t": true
+      },
+      "C_v6_action_aux_encoder_transition_stop_gt_z_t_sadl_residual": {
+        "pred_residual": true,
+        "rollout_steps": 4,
+        "action_aux": true,
+        "action_aux_weight": 0.1,
+        "action_aux_site": "encoder_transition",
+        "action_aux_stop_grad_z_t": true,
+        "pred_sigreg_weight": 0.03,
+        "pred_sadl_weight": 0.01,
+        "pred_sadl_site": "residual"
+      }
+    },
+    "seeds": [
+      112,
+      113,
+      114
+    ],
+    "steps": 600,
+    "batch": 128,
+    "sigreg_m": 128,
+    "train_data": {
+      "episodes": 64,
+      "ep_len": 32,
+      "seed": 12345
+    },
+    "heldout_data": {
+      "episodes": 16,
+      "ep_len": 32,
+      "seed": 54321
+    }
+  },
+  "arms": {
+    "A_v6_rollout": {
+      "v6_arm": "rollout",
+      "runs": [
+        {
+          "seed": 112,
+          "v6_train_loss_last": 0.5307509625256062,
+          "retrained_train_loss_last": 0.5307509625256062,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 13.10003137588501,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.0028360589573297734,
+            "predictor_action_swap_mse_gap_normalized": 0.01599064971425183,
+            "predictor_action_swap_true_mse": 0.18663769627086027,
+            "predictor_action_swap_other_mse": 0.18947375522819004,
+            "copy_latent_mse_1step_check": 0.17735733118999636,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        },
+        {
+          "seed": 113,
+          "v6_train_loss_last": 0.9598462737556547,
+          "retrained_train_loss_last": 0.9598462737556547,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 12.42179012298584,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.0033298481884612924,
+            "predictor_action_swap_mse_gap_normalized": 0.009820112485943697,
+            "predictor_action_swap_true_mse": 0.3334463089215801,
+            "predictor_action_swap_other_mse": 0.3367761571100415,
+            "copy_latent_mse_1step_check": 0.33908452609048495,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        },
+        {
+          "seed": 114,
+          "v6_train_loss_last": 0.5761235493943095,
+          "retrained_train_loss_last": 0.5761235493943095,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 12.209616422653198,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.007178537587552868,
+            "predictor_action_swap_mse_gap_normalized": 0.02274639026117836,
+            "predictor_action_swap_true_mse": 0.3241912787542609,
+            "predictor_action_swap_other_mse": 0.3313698163418137,
+            "copy_latent_mse_1step_check": 0.3155901883817518,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        }
+      ],
+      "summary": {
+        "gap_mean": 0.004448148244447978,
+        "gap_sample_std_ddof1": 0.002377441150670386,
+        "gap_min": 0.0028360589573297734,
+        "gap_max": 0.007178537587552868,
+        "normalized_gap_mean": 0.01618571748712463,
+        "normalized_gap_sample_std_ddof1": 0.0064653463060876755,
+        "all_reproduced": true
+      }
+    },
+    "B_v6_action_aux_encoder_transition_stop_gt_z_t": {
+      "v6_arm": "rollout_action_aux_encoder_transition_stop_gt_z_t",
+      "runs": [
+        {
+          "seed": 112,
+          "v6_train_loss_last": 0.704631119271104,
+          "retrained_train_loss_last": 0.704631119271104,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 13.330512285232544,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.0036661199436166525,
+            "predictor_action_swap_mse_gap_normalized": 0.01765624297415351,
+            "predictor_action_swap_true_mse": 0.21190125090790118,
+            "predictor_action_swap_other_mse": 0.21556737085151784,
+            "copy_latent_mse_1step_check": 0.2076387342973094,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        },
+        {
+          "seed": 113,
+          "v6_train_loss_last": 1.1259415839765832,
+          "retrained_train_loss_last": 1.1259415839765832,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 13.862209558486938,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.0038030962600779225,
+            "predictor_action_swap_mse_gap_normalized": 0.01067861502145181,
+            "predictor_action_swap_true_mse": 0.343610881206219,
+            "predictor_action_swap_other_mse": 0.3474139774662969,
+            "copy_latent_mse_1step_check": 0.3561413397174978,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        },
+        {
+          "seed": 114,
+          "v6_train_loss_last": 0.7041021819268696,
+          "retrained_train_loss_last": 0.7041021819268696,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 13.451350450515747,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.006481410574382021,
+            "predictor_action_swap_mse_gap_normalized": 0.021044129385153622,
+            "predictor_action_swap_true_mse": 0.31022568949625084,
+            "predictor_action_swap_other_mse": 0.31670710007063285,
+            "copy_latent_mse_1step_check": 0.30799138589850783,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        }
+      ],
+      "summary": {
+        "gap_mean": 0.004650208926025533,
+        "gap_sample_std_ddof1": 0.0015873453422382497,
+        "gap_min": 0.0036661199436166525,
+        "gap_max": 0.006481410574382021,
+        "normalized_gap_mean": 0.016459662460252978,
+        "normalized_gap_sample_std_ddof1": 0.005285340641880331,
+        "all_reproduced": true
+      }
+    },
+    "C_v6_action_aux_encoder_transition_stop_gt_z_t_sadl_residual": {
+      "v6_arm": "rollout_action_aux_encoder_transition_stop_gt_z_t_sadl_residual",
+      "runs": [
+        {
+          "seed": 112,
+          "v6_train_loss_last": 0.6537698853407967,
+          "retrained_train_loss_last": 0.6537698853407967,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 22.131039142608643,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.0025413650187322344,
+            "predictor_action_swap_mse_gap_normalized": 0.013715291889493096,
+            "predictor_action_swap_true_mse": 0.19449965223962942,
+            "predictor_action_swap_other_mse": 0.19704101725836165,
+            "copy_latent_mse_1step_check": 0.1852942714741192,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        },
+        {
+          "seed": 113,
+          "v6_train_loss_last": 1.0674516248060055,
+          "retrained_train_loss_last": 1.0674516248060055,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 22.266746997833252,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.0030642916482974012,
+            "predictor_action_swap_mse_gap_normalized": 0.010414170644650493,
+            "predictor_action_swap_true_mse": 0.28860156270769016,
+            "predictor_action_swap_other_mse": 0.2916658543559876,
+            "copy_latent_mse_1step_check": 0.29424250406930286,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        },
+        {
+          "seed": 114,
+          "v6_train_loss_last": 0.6813003164355519,
+          "retrained_train_loss_last": 0.6813003164355519,
+          "train_loss_abs_diff": 0.0,
+          "reproduced_v6_model": true,
+          "train_seconds": 22.06827425956726,
+          "gap": {
+            "predictor_action_swap_mse_gap": 0.007209041132404499,
+            "predictor_action_swap_mse_gap_normalized": 0.028117051723853457,
+            "predictor_action_swap_true_mse": 0.25868590830979366,
+            "predictor_action_swap_other_mse": 0.26589494944219816,
+            "copy_latent_mse_1step_check": 0.25639392078439366,
+            "pred_samples": 1024,
+            "pred_seed": 777
+          }
+        }
+      ],
+      "summary": {
+        "gap_mean": 0.004271565933144711,
+        "gap_sample_std_ddof1": 0.0025573293637458673,
+        "gap_min": 0.0025413650187322344,
+        "gap_max": 0.007209041132404499,
+        "normalized_gap_mean": 0.01741550475266568,
+        "normalized_gap_sample_std_ddof1": 0.009413643346265646,
+        "all_reproduced": true
+      }
+    }
+  },
+  "derived_threshold": {
+    "mean_B": 0.004650208926025533,
+    "sample_std_B": 0.0015873453422382497,
+    "mean_plus_3sd": 0.009412244952740283,
+    "raw_threshold_before_rounding": 0.02,
+    "GAP_ABS": 0.02
+  },
+  "elapsed_seconds": 144.95552897453308
+}
