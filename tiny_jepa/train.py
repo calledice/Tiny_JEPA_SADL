@@ -440,6 +440,9 @@ class _Trainer:
         saved = [(l.gW.copy(), l.gb.copy()) for l in pred.layers]
         acc = [(np.zeros_like(l.gW), np.zeros_like(l.gb))
                for l in pred.layers]
+        bias_g = getattr(pred, "g_action_bias", None)
+        saved_bias = bias_g.copy() if bias_g is not None else None
+        acc_bias = np.zeros_like(bias_g) if bias_g is not None else None
         preds = np.empty((B, nA, D), dtype=np.float32)
         caches, xs = [], []
         for a in range(nA):
@@ -462,9 +465,13 @@ class _Trainer:
             for (aW, ab), l in zip(acc, pred.layers):
                 aW += l.gW
                 ab += l.gb
+            if acc_bias is not None:
+                acc_bias += pred.g_action_bias
         for (aW, ab), (sW, sb), l in zip(acc, saved, pred.layers):
             l.gW[:] = sW + aW
             l.gb[:] = sb + ab
+        if saved_bias is not None:
+            pred.g_action_bias[:] = saved_bias + acc_bias
         return loss, g_z, acc_cls
 
     def _predictor_target(self, frames):
@@ -535,6 +542,9 @@ class _Trainer:
             fn_seq.reshape(-1, CANVAS, CANVAS)).reshape(B, H, D)
         # save the single-step predictor grads (Linear.backward overwrites)
         saved = [(l.gW.copy(), l.gb.copy()) for l in pred.layers]
+        bias_g = getattr(pred, "g_action_bias", None)
+        saved_bias = bias_g.copy() if bias_g is not None else None
+        acc_bias = np.zeros_like(bias_g) if bias_g is not None else None
         # forward unroll, caching activations per step
         caches, z_hats, xs, h_hats, delta_hats = [], [], [], [], []
         z = z0
@@ -601,12 +611,16 @@ class _Trainer:
             for (aW, ab), l in zip(acc, pred.layers):
                 aW += l.gW
                 ab += l.gb
+            if acc_bias is not None:
+                acc_bias += pred.g_action_bias
             gz_next = g_pa[:, :D]
             decay *= 0.9
         # merge: single-step grads + accumulated rollout grads
         for (sW, sb), (aW, ab), l in zip(saved, acc, pred.layers):
             l.gW[:] = sW + aW
             l.gb[:] = sb + ab
+        if saved_bias is not None:
+            pred.g_action_bias[:] = saved_bias + acc_bias
         if head is not None:
             head.gW[:] = head_grad_prev[0] + head_acc[0]
             head.gb[:] = head_grad_prev[1] + head_acc[1]
@@ -1027,7 +1041,7 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  action_aux_weight=0.1, action_aux_site="h_pred",
                  action_aux_stop_grad_z_t=False, pred_action_swap=False,
                  action_swap_weight=0.1, action_swap_tau=1.0,
-                 pred_target="ema", trainer_out=None):
+                 pred_target="ema", action_bias=False, trainer_out=None):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -1091,6 +1105,17 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     encoder and not the rollout branch).  No new parameters or checkpoint
     keys; the default keeps every existing path bitwise unchanged.
 
+    action_bias=True (opt-in, default False; requires pred_residual=True)
+    adds an explicit additive action-bias table E of shape
+    (n_actions, latent_dim) to the residual predictor:
+    delta(z, a) = MLP(z, a) + E[a], so z_next = z + delta.  E is zero
+    initialized (initial predictions match the equivalent action_bias=False
+    model bitwise), trained with finite-difference-verified gradients through
+    both the single-step and rollout losses, and adds 5*latent_dim parameters
+    plus the checkpoint key "pred.action_bias"; the default
+    action_bias=False path, parameter keys and checkpoint files are bitwise
+    unchanged.
+
     pred_target selects the predictor MSE target (default ``"ema"`` keeps
     the original path bitwise unchanged): ``"ema"`` uses the EMA target
     encoder ``enc_tgt`` (stop-grad, fully detached); ``"online_stop_grad"``
@@ -1113,7 +1138,7 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     Their defaults preserve the original tiny-jepa objective.
     """
     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed,
-                     pred_residual=pred_residual)
+                     pred_residual=pred_residual, action_bias=action_bias)
 
     def data_fn(rng):
         return _collect_env_episodes(env_fn, 12, ep_len, int(rng.integers(1e9)))
@@ -1157,7 +1182,8 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   action_aux=False, action_aux_weight=0.1,
                   action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                   pred_action_swap=False, action_swap_weight=0.1,
-                  action_swap_tau=1.0, pred_target="ema", trainer_out=None):
+                  action_swap_tau=1.0, pred_target="ema", action_bias=False,
+                  trainer_out=None):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -1185,6 +1211,14 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     online encoder z_t only, never the EMA target encoder or the rollout
     branch, and adds no parameters or checkpoint keys.
 
+    ``action_bias=True`` (opt-in, default False; requires
+    ``pred_residual=True``) adds the zero-initialized additive action-bias
+    table E (shape ``(n_actions, latent_dim)``) so the predictor computes
+    ``delta(z, a) = MLP(z, a) + E[a]`` and ``z_next = z + delta``.  It adds
+    ``n_actions * latent_dim`` parameters and checkpoint key
+    ``"pred.action_bias"``; the default ``action_bias=False`` path is bitwise
+    unchanged.
+
     ``pred_target="ema"`` (default) preserves the original EMA-target
     predictor MSE bitwise; ``pred_target="online_stop_grad"`` (opt-in) uses
     the online encoder on the target frames as a stop-grad constant for both
@@ -1207,7 +1241,7 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
          "pellet_xy": np.asarray(pellet_xy, dtype=np.float32),
          "agent_xy": np.asarray(agent_xy, dtype=np.float32)}
     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed,
-                     pred_residual=pred_residual)
+                     pred_residual=pred_residual, action_bias=action_bias)
     return _run_training(model, lambda rng: d, steps, batch, seed,
                          log_every, aux_weight, sigreg_weight=sigreg_weight,
                          sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,

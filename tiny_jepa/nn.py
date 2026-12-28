@@ -217,6 +217,110 @@ class ResidualMLP:
         self.mlp.load_parameters(p)
 
 
+class ActionBiasResidualMLP(ResidualMLP):
+    """Residual MLP with an additive, learnable per-action bias table.
+
+    The predictor input is ``x = [z | one_hot(a)]`` with ``z`` of width
+    ``skip_dim`` and ``n_actions`` action columns.  This net computes::
+
+        delta(z, a) = MLP(z, a) + E[a]
+        Z_pred      = z + delta(z, a)
+
+    where ``E`` is an explicit ``(n_actions, skip_dim)`` table.  ``E`` is
+    initialised to zeros, so at initialisation the output equals the
+    ordinary residual predictor with the same MLP seed; after the first
+    update each action receives a direct additive gradient, giving the
+    action channel a low-variance path that is not mediated by the hidden
+    nonlinearity.  The table is the only additional parameter
+    (``pred.action_bias``) and exists only for opt-in action-bias models.
+    """
+
+    def __init__(self, sizes, seed=0, skip_dim=None, n_actions=5):
+        super().__init__(sizes, seed=seed, skip_dim=skip_dim)
+        self.n_actions = int(n_actions)
+        if self.n_actions < 1:
+            raise ValueError(f"n_actions must be >= 1, got {self.n_actions}")
+        if self.sizes[0] != self.skip_dim + self.n_actions:
+            raise ValueError(
+                "action-bias predictor input width must equal "
+                f"skip_dim + n_actions ({self.skip_dim + self.n_actions}), "
+                f"got {self.sizes[0]}")
+        self.action_bias = np.zeros(
+            (self.n_actions, self.skip_dim), dtype=np.float32)
+        self.g_action_bias = np.zeros_like(self.action_bias)
+
+    def _parts(self, x):
+        x = self._skip(x)
+        if x.shape[1] != self.skip_dim + self.n_actions:
+            raise ValueError(
+                "action-bias predictor expects input width "
+                f"{self.skip_dim + self.n_actions}, got {x.shape[1]}")
+        a = x[:, self.skip_dim:self.skip_dim + self.n_actions]
+        return x, a
+
+    def _bias_term(self, a):
+        return a @ self.action_bias
+
+    def _bias_grad(self, grad_delta):
+        # The action columns are an input feature, not a differentiable
+        # model input, so gradient accumulation into E is done here.  Like
+        # Linear.backward, a fresh backward overwrites this grad buffer.
+        x = self.mlp.layers[0].x
+        a = x[:, self.skip_dim:self.skip_dim + self.n_actions]
+        self.g_action_bias[:] = a.T @ np.asarray(grad_delta, dtype=np.float32)
+
+    def forward(self, x):
+        x, a = self._parts(x)
+        return (self.mlp.forward(x) + x[:, :self.skip_dim]
+                + self._bias_term(a))
+
+    def forward_with_hidden(self, x):
+        """Return ``(H, Z)`` with ``Z = z + MLP(z,a) + E[a]``."""
+        x, a = self._parts(x)
+        hidden, delta = self.mlp.forward_with_hidden(x)
+        return (hidden,
+                delta + x[:, :self.skip_dim] + self._bias_term(a))
+
+    def forward_residual(self, x):
+        """Return ``(H, delta, Z)`` with ``delta = MLP(z,a) + E[a]``."""
+        x, a = self._parts(x)
+        hidden, mlp_delta = self.mlp.forward_with_hidden(x)
+        delta = mlp_delta + self._bias_term(a)
+        return hidden, delta, delta + x[:, :self.skip_dim]
+
+    def backward(self, g):
+        g = np.asarray(g, dtype=np.float32)
+        gx = self.mlp.backward(g)
+        gx[:, :self.skip_dim] += g
+        self._bias_grad(g)
+        return gx
+
+    def backward_from_sites(self, grad_z, grad_h=None):
+        grad_z = np.asarray(grad_z, dtype=np.float32)
+        gx = self.mlp.backward_from_sites(grad_z, grad_h)
+        gx[:, :self.skip_dim] += grad_z
+        self._bias_grad(grad_z)
+        return gx
+
+    def params_and_grads(self):
+        return self.mlp.params_and_grads() + [
+            (self.action_bias, self.g_action_bias)]
+
+    def parameters(self):
+        p = self.mlp.parameters()
+        p["action_bias"] = self.action_bias.copy()
+        return p
+
+    def load_parameters(self, p):
+        self.mlp.load_parameters(p)
+        bias = np.asarray(p["action_bias"], dtype=np.float32)
+        if bias.shape != self.action_bias.shape:
+            raise ValueError(
+                f"action_bias shape {bias.shape} does not match expected "
+                f"{self.action_bias.shape}")
+        self.action_bias[:] = bias
+
+
 class Adam:
     def __init__(self, params, lr=3e-4, betas=(0.9, 0.999), eps=1e-8):
         # params: list of (array, grad_array) tuples

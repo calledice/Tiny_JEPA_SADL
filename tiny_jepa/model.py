@@ -25,7 +25,7 @@ Typical workflow::
 import json
 import numpy as np
 
-from .nn import MLP, ResidualMLP
+from .nn import MLP, ResidualMLP, ActionBiasResidualMLP
 
 CANVAS = 32
 PATCH = 8
@@ -88,10 +88,13 @@ class TinyJEPA:
     """Action-conditioned JEPA world model."""
 
     def __init__(self, latent_dim=LATENT_DIM, n_actions=N_ACTIONS, seed=0,
-                 pred_residual=False):
+                 pred_residual=False, action_bias=False):
         self.latent_dim = latent_dim
         self.n_actions = n_actions
         self.pred_residual = bool(pred_residual)
+        self.action_bias = bool(action_bias)
+        if self.action_bias and not self.pred_residual:
+            raise ValueError("action_bias=True requires pred_residual=True")
         arch = {k: ([1024, 128, 64, latent_dim] if k == "enc"
                     else [latent_dim + n_actions, 64, latent_dim] if k == "pred"
                     else [latent_dim + n_actions, 64, 1] if k == "reward"
@@ -102,10 +105,17 @@ class TinyJEPA:
         self.nets = {}
         for i, (k, v) in enumerate(arch.items()):
             if k == "pred" and self.pred_residual:
-                # Same parameter shapes / checkpoint keys as MLP; the skip
-                # adds the input latent z to the predictor output.
-                self.nets[k] = ResidualMLP(v, seed=seed + i,
-                                           skip_dim=latent_dim)
+                if self.action_bias:
+                    # Opt-in direct action channel: delta = MLP(z,a) + E[a]
+                    # with a zero-initialised (n_actions, latent_dim) table.
+                    self.nets[k] = ActionBiasResidualMLP(
+                        v, seed=seed + i, skip_dim=latent_dim,
+                        n_actions=n_actions)
+                else:
+                    # Same parameter shapes / checkpoint keys as MLP; the
+                    # skip adds the input latent z to the predictor output.
+                    self.nets[k] = ResidualMLP(v, seed=seed + i,
+                                               skip_dim=latent_dim)
             else:
                 self.nets[k] = MLP(v, seed=seed + i)
         self.hidden_dim = arch["enc"][-2]
@@ -191,8 +201,11 @@ class TinyJEPA:
         """Return ``(H_pred, delta, Z_pred)`` of a residual predictor.
 
         ``Z_pred = z + delta``; requires a model built with
-        ``pred_residual=True``.  This is the predictor's action-residual
-        channel exposed for diagnostics and the residual-site SADL geometry.
+        ``pred_residual=True``.  When ``action_bias=True``, ``delta`` also
+        includes the direct per-action bias ``E[a]``:
+        ``delta = MLP(z, a) + E[a]``.  This is the predictor's
+        action-residual channel exposed for diagnostics and the residual-site
+        SADL geometry.
         """
         if not self.pred_residual:
             raise ValueError(
@@ -320,11 +333,16 @@ class TinyJEPA:
         for name in SUBJECTS:
             for k, v in self.nets[name].parameters().items():
                 arrays[f"{name}.{k}"] = v
-        config = json.dumps({
+        cfg = {
             "latent_dim": self.latent_dim, "n_actions": self.n_actions,
             "arch": self.arch, "subjects": list(SUBJECTS),
             "pred_residual": self.pred_residual,
-        })
+        }
+        if self.action_bias:
+            # Omit the key for the default path so existing (action_bias=False)
+            # checkpoints keep their exact serialized form.
+            cfg["action_bias"] = True
+        config = json.dumps(cfg)
         np.savez(path, config=np.array(config),
                  **{k: np.asarray(v) for k, v in arrays.items()})
 
@@ -335,7 +353,8 @@ class TinyJEPA:
         config = json.loads(str(data["config"]))
         model = cls(latent_dim=config["latent_dim"],
                     n_actions=config["n_actions"], seed=0,
-                    pred_residual=bool(config.get("pred_residual", False)))
+                    pred_residual=bool(config.get("pred_residual", False)),
+                    action_bias=bool(config.get("action_bias", False)))
         for name in config["subjects"]:
             params = {}
             for key in data.files:
