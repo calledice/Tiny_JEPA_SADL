@@ -264,6 +264,22 @@ its 0.75 floor (0.4375 → 0.4875 ↑ desired, 6/10, p=0.20). Residual-channel
 effective rank rises 8.72 → 12.22 (↑) and the bridge is active, but this
 representation-health change is not passed off as a task gain.
 
+### v3 screening: rollout scaling fix and action-signal bottleneck
+
+`_rollout_branch` now scales all rollout gradients consistently with the
+returned H-averaged loss (`1/H`, and `rollout_weight` on the MSE term on both
+encoder and predictor sides); `rollout_steps=0` and default paths are bitwise
+unchanged. A pre-declared 3-seed screening (`experiments/sadl_trial_v3/`,
+seeds 103–105) compared `residual`, `rollout` (`rollout_steps=4`), and
+`rollout_sadl_residual`. Result: **`NO_GO`** — SADL on top of rollout worsens
+`pred_norm_mse` on 3/3 seeds (0.9996 → 1.0164 ↓ desired) and lowers planning
+(0.5278 → 0.4306 ↑ desired, below the 0.75 floor), even though residual-channel
+effective ranks and SADL geometry losses improve. Rollout itself improves
+`pred_norm_mse` directionally (1.0271 → 0.9996 ↓ desired, 3/3 seeds), but
+action-explained latent variance stays below 1% (0.35% → 0.44%), so the next
+step is an opt-in action-conditioned auxiliary objective on `H_pred` before
+re-testing SADL. No formal seeds 0–9 were run for v3.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
