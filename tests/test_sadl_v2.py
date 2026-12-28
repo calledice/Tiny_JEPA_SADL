@@ -25,7 +25,8 @@ from tiny_jepa.model import one_hot, to_patches
 from tiny_jepa.nn import MLP, ResidualMLP
 from tiny_jepa.planning_latent import imagine_batch as planner_imagine_batch
 from tiny_jepa.sigreg import NormalizedSIGReg, SIGReg
-from tiny_jepa.train import _Trainer, train_on_data
+from tiny_jepa.train import (
+    _Trainer, _cross_entropy_loss_and_grad, train_on_data)
 
 
 def _random_data(n_ep=10, ep_len=6, seed=0):
@@ -305,14 +306,14 @@ def test_rollout_branch_loss_and_gradients_share_h_and_weight_scaling():
             layer.gb[:] = 0.0
 
     zero_grads()
-    loss, gz0, sig_loss, sadl_loss = trainer._rollout_branch(
+    loss, gz0, sig_loss, sadl_loss, aux_loss = trainer._rollout_branch(
         z0, fa_seq, fn_seq)
-    assert sig_loss == 0.0 and sadl_loss == 0.0
+    assert sig_loss == 0.0 and sadl_loss == 0.0 and aux_loss == 0.0
     assert loss == pytest.approx(expected_loss, rel=1e-5, abs=1e-6)
 
     def objective(x):
         zero_grads()
-        l, _, _, _ = trainer._rollout_branch(x, fa_seq, fn_seq)
+        l, _, _, _, _ = trainer._rollout_branch(x, fa_seq, fn_seq)
         return rollout_weight * l
 
     eps = 1e-3
@@ -360,10 +361,11 @@ def test_rollout_branch_residual_skip_gradient_matches_finite_differences():
             layer.gb[:] = 0.0
 
     zero_grads()
-    loss, gz0, sig_loss, sadl_loss = trainer._rollout_branch(
+    loss, gz0, sig_loss, sadl_loss, aux_loss = trainer._rollout_branch(
         z0, fa_seq, fn_seq)
     assert np.isfinite(loss) and np.isfinite(sig_loss)
     assert np.isfinite(sadl_loss) and np.all(np.isfinite(gz0))
+    assert aux_loss == 0.0
     saved_gW = [layer.gW.copy() for layer in pred.layers]
 
     # Returned losses are H-averaged; the scalar loss added by step() for the
@@ -375,7 +377,7 @@ def test_rollout_branch_residual_skip_gradient_matches_finite_differences():
 
     def objective(x):
         zero_grads()
-        l, _, ls, la = trainer._rollout_branch(x, fa_seq, fn_seq)
+        l, _, ls, la, _ = trainer._rollout_branch(x, fa_seq, fn_seq)
         return w_roll * l + w_sig * ls + w_sadl * la
 
     eps = 1e-3
@@ -425,3 +427,249 @@ def test_rollout_off_paths_bitwise_unchanged():
         pred_sadl_site="residual", **common)
     assert _param_hash(resid) == (
         "099f05120ad694b656cd2e5cd46415169652d99e2865f420657600da6e379e2f")
+    # Rollout paths with action_aux off are also bitwise unchanged relative
+    # to the pre-action_aux HEAD (golden hashes captured before this change).
+    rollout = train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=False, **common)
+    assert _param_hash(rollout) == (
+        "3f7baa0fcee5ba4795660b1c1552c28ce19def3ff0b404fe5e1de6f452f36f81")
+    rollout_sadl = train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", action_aux=False, **common)
+    assert _param_hash(rollout_sadl) == (
+        "31f8057392ab240c627e3ad35a7df012f518175bfc2b73bc4811ba8be96aff66")
+
+
+# ---------------------------------------------------------------------------
+# action_aux (opt-in action-conditioned auxiliary head on H_pred)
+# ---------------------------------------------------------------------------
+
+def test_cross_entropy_loss_and_grad_matches_finite_differences():
+    rng = np.random.default_rng(0)
+    logits = rng.standard_normal((5, 5))
+    targets = rng.integers(0, 5, size=5)
+    loss, grad, probs = _cross_entropy_loss_and_grad(logits, targets)
+    assert probs.shape == logits.shape
+    np.testing.assert_allclose(probs.sum(axis=1), 1.0, rtol=1e-12, atol=1e-12)
+    assert loss == pytest.approx(
+        float(-np.mean(np.log(probs[np.arange(5), targets]))), rel=1e-12)
+    eps = 1e-6
+    num = np.zeros_like(logits)
+    for i in range(logits.shape[0]):
+        for j in range(logits.shape[1]):
+            lp = logits.copy()
+            lp[i, j] += eps
+            lm = logits.copy()
+            lm[i, j] -= eps
+            num[i, j] = (
+                _cross_entropy_loss_and_grad(lp, targets)[0]
+                - _cross_entropy_loss_and_grad(lm, targets)[0]) / (2 * eps)
+    np.testing.assert_allclose(grad, num, rtol=1e-6, atol=1e-7)
+
+
+def test_action_aux_head_gradient_and_validation():
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3)
+    trainer = _Trainer(model, action_aux=True, action_aux_weight=0.3)
+    head = trainer.action_head
+    assert head is not None
+    rng = np.random.default_rng(5)
+    h_pred = rng.normal(size=(4, model.arch["pred"][-2])).astype(np.float32)
+    targets = rng.integers(0, 5, size=4)
+    scale = 0.5
+    loss, grad_h, acc = trainer._action_aux_loss(h_pred, targets, scale=scale)
+    assert np.isfinite(loss) and 0.0 <= acc <= 1.0
+    gW = head.gW.copy()
+    gb = head.gb.copy()
+    w = trainer.action_aux_weight * scale
+
+    def ce_loss():
+        logits = head.forward(h_pred)
+        return _cross_entropy_loss_and_grad(logits, targets)[0]
+
+    eps = 1e-3
+    for i, j in ((0, 0), (3, 2), (head.W.shape[0] - 1, 4)):
+        orig = head.W[i, j]
+        head.W[i, j] = orig + eps
+        lp = ce_loss()
+        head.W[i, j] = orig - eps
+        lm = ce_loss()
+        head.W[i, j] = orig
+        num = w * (lp - lm) / (2 * eps)
+        assert abs(gW[i, j] - num) <= 3e-2 * abs(num) + 3e-3
+    for j in (0, 4):
+        orig = head.b[j]
+        head.b[j] = orig + eps
+        lp = ce_loss()
+        head.b[j] = orig - eps
+        lm = ce_loss()
+        head.b[j] = orig
+        num = w * (lp - lm) / (2 * eps)
+        assert abs(gb[j] - num) <= 3e-2 * abs(num) + 3e-3
+    # Hidden-site gradient (already weighted/scaled) vs finite differences.
+    num_h = np.zeros_like(h_pred, dtype=np.float64)
+    for i in range(h_pred.shape[0]):
+        for j in range(h_pred.shape[1]):
+            orig = h_pred[i, j]
+            h_pred[i, j] = orig + eps
+            lp = ce_loss()
+            h_pred[i, j] = orig - eps
+            lm = ce_loss()
+            h_pred[i, j] = orig
+            num_h[i, j] = w * (lp - lm) / (2 * eps)
+    np.testing.assert_allclose(grad_h, num_h, rtol=3e-2, atol=3e-3)
+
+    off = _Trainer(model)
+    assert off.action_head is None
+    assert off.action_aux_weight == pytest.approx(0.1)
+    assert off.action_aux is False
+    with pytest.raises(ValueError):
+        _Trainer(model, action_aux=True, action_aux_weight=0.0)
+    with pytest.raises(ValueError):
+        _Trainer(model, action_aux_weight=-0.1)
+
+
+def test_rollout_branch_action_aux_gradients_match_finite_differences():
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3, pred_residual=True)
+    trainer = _Trainer(
+        model, action_aux=True, action_aux_weight=0.2,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", rollout_steps=2, rollout_weight=0.5)
+    rng = np.random.default_rng(7)
+    z0 = rng.normal(size=(4, 6)).astype(np.float32)
+    fa_seq = rng.integers(0, 5, size=(4, 2))
+    fn_seq = rng.random((4, 2, 32, 32), dtype=np.float32)
+    pred = model.nets["pred"]
+    head = trainer.action_head
+    w_roll = trainer.rollout_weight
+    w_sig = trainer.pred_sigreg_weight
+    w_sadl = trainer.pred_sadl_weight
+    w_aux = trainer.action_aux_weight
+
+    def zero_grads():
+        for layer in pred.layers:
+            layer.gW[:] = 0.0
+            layer.gb[:] = 0.0
+        head.gW[:] = 0.0
+        head.gb[:] = 0.0
+
+    zero_grads()
+    loss, gz0, sig_loss, sadl_loss, aux_loss = trainer._rollout_branch(
+        z0, fa_seq, fn_seq)
+    assert all(np.isfinite(v) for v in (loss, sig_loss, sadl_loss, aux_loss))
+    assert np.all(np.isfinite(gz0))
+    assert aux_loss > 0.0
+    saved_gW = [layer.gW.copy() for layer in pred.layers]
+    saved_head_W = head.gW.copy()
+    saved_head_b = head.gb.copy()
+
+    def objective(x):
+        zero_grads()
+        l, _, ls, la, lax = trainer._rollout_branch(x, fa_seq, fn_seq)
+        return w_roll * l + w_sig * ls + w_sadl * la + w_aux * lax
+
+    eps = 1e-3
+    num = np.zeros_like(gz0, dtype=np.float64)
+    for i in range(z0.shape[0]):
+        for j in range(z0.shape[1]):
+            orig = z0[i, j]
+            z0[i, j] = orig + eps
+            lp = objective(z0)
+            z0[i, j] = orig - eps
+            lm = objective(z0)
+            z0[i, j] = orig
+            num[i, j] = (lp - lm) / (2 * eps)
+    np.testing.assert_allclose(gz0, num, rtol=3e-2, atol=3e-3)
+
+    for li, i, j in ((0, 0, 0), (len(pred.layers) - 1, 1, 2)):
+        W = pred.layers[li].W
+        orig = W[i, j]
+        W[i, j] = orig + eps
+        lp = objective(z0)
+        W[i, j] = orig - eps
+        lm = objective(z0)
+        W[i, j] = orig
+        num_w = (lp - lm) / (2 * eps)
+        assert abs(saved_gW[li][i, j] - num_w) <= 3e-2 * abs(num_w) + 3e-3
+
+    for i, j in ((0, 0), (head.W.shape[0] - 1, 4)):
+        orig = head.W[i, j]
+        head.W[i, j] = orig + eps
+        lp = objective(z0)
+        head.W[i, j] = orig - eps
+        lm = objective(z0)
+        head.W[i, j] = orig
+        num_w = (lp - lm) / (2 * eps)
+        assert abs(saved_head_W[i, j] - num_w) <= 3e-2 * abs(num_w) + 3e-3
+    for j in (0, 4):
+        orig = head.b[j]
+        head.b[j] = orig + eps
+        lp = objective(z0)
+        head.b[j] = orig - eps
+        lm = objective(z0)
+        head.b[j] = orig
+        num_b = (lp - lm) / (2 * eps)
+        assert abs(saved_head_b[j] - num_b) <= 3e-2 * abs(num_b) + 3e-3
+
+    # _rollout_branch adds to head grads already written by the single-step
+    # branch instead of overwriting them (step() runs single-step first).
+    sentinel_w = rng.normal(size=head.W.shape).astype(np.float32)
+    sentinel_b = rng.normal(size=head.b.shape).astype(np.float32)
+    for layer in pred.layers:
+        layer.gW[:] = 0.0
+        layer.gb[:] = 0.0
+    head.gW[:] = sentinel_w
+    head.gb[:] = sentinel_b
+    l1, _, _, _, _ = trainer._rollout_branch(z0, fa_seq, fn_seq)
+    np.testing.assert_allclose(head.gW, sentinel_w + saved_head_W,
+                               rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(head.gb, sentinel_b + saved_head_b,
+                               rtol=1e-5, atol=1e-6)
+    assert l1 == pytest.approx(loss, rel=1e-6, abs=1e-7)
+
+
+def test_action_aux_train_on_data_smoke_and_model_unchanged():
+    frames, actions, shaped, px, ax = _random_data()
+    hist = []
+    kw = dict(steps=4, batch=16, seed=0, log_every=0, pred_residual=True,
+              rollout_steps=2, pellet_xy=px, agent_xy=ax)
+    m_base = train_on_data(frames, actions, shaped, **kw)
+    m_aux = train_on_data(frames, actions, shaped, action_aux=True,
+                          action_aux_weight=0.1, history=hist, **kw)
+    assert len(hist) == 4
+    for key in ("action_aux", "action_aux_acc", "roll", "loss"):
+        assert key in hist[-1] and np.isfinite(hist[-1][key])
+    assert 0.0 <= hist[-1]["action_aux_acc"] <= 1.0
+    assert list(hist[-1].keys())[-1] == "action_aux_acc"
+    # The head lives on the trainer: model parameter count / shapes unchanged.
+    assert _param_count(m_aux) == _param_count(m_base)
+    assert set(m_aux.nets) == set(m_base.nets)
+    for name in m_aux.nets:
+        assert (sorted(m_aux.nets[name].parameters())
+                == sorted(m_base.nets[name].parameters()))
+    # Checkpoint file keys are identical (head is not saved in the model).
+    with tempfile.TemporaryDirectory() as tmp:
+        p0 = os.path.join(tmp, "base.npz")
+        # Note: "aux.npz" is a reserved DOS device name on Windows.
+        p1 = os.path.join(tmp, "with_action.npz")
+        m_base.save(p0)
+        m_aux.save(p1)
+        with np.load(p0, allow_pickle=True) as a, \
+                np.load(p1, allow_pickle=True) as b:
+            assert sorted(a.files) == sorted(b.files)
+    # action_aux actually changes the trained predictor/model weights.
+    changed = any(
+        not np.array_equal(a, b)
+        for la, lb in zip(m_base.nets["pred"].layers,
+                          m_aux.nets["pred"].layers)
+        for a, b in ((la.W, lb.W), (la.b, lb.b)))
+    assert changed
+
+    # Non-residual predictor without rollout also supports action_aux.
+    hist2 = []
+    m2 = train_on_data(frames, actions, shaped, steps=3, batch=16, seed=0,
+                       log_every=0, pellet_xy=px, agent_xy=ax,
+                       action_aux=True, action_aux_weight=0.1, history=hist2)
+    assert all(np.isfinite(v) for h in hist2 for v in h.values())
+    assert "action_aux" in hist2[-1] and "pred_sadl" not in hist2[-1]

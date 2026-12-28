@@ -280,6 +280,19 @@ action-explained latent variance stays below 1% (0.35% → 0.44%), so the next
 step is an opt-in action-conditioned auxiliary objective on `H_pred` before
 re-testing SADL. No formal seeds 0–9 were run for v3.
 
+### v4 action-conditioned auxiliary head (`action_aux`)
+
+`train_on_data(..., action_aux=True, action_aux_weight=0.1)` adds an opt-in
+linear 5-class action head on the predictor's final hidden activation
+`H_pred` (the same site SADL's supply term writes to), trained with
+cross-entropy on both the single-step predictor branch and every unrolled
+rollout step (`action_aux_weight` default `0.1`, `action_aux=False` default).
+The head lives on the trainer, not on the model: no model parameters or
+checkpoint keys change, it is never used at evaluation/planning time, and
+`action_aux=False` keeps the default, residual+SADL, rollout and
+rollout+SADL paths bitwise identical (golden parameter hashes in
+`tests/test_sadl_v2.py`).
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

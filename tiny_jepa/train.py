@@ -31,9 +31,35 @@ import time
 import numpy as np
 
 from .model import TinyJEPA, to_patches, one_hot, CANVAS, N_ACTIONS
-from .nn import MLP, Adam
+from .nn import MLP, Linear, Adam
 from .sigreg import SIGReg, NormalizedSIGReg
 from .sadl import SADLRegularizer
+
+
+def _cross_entropy_loss_and_grad(logits, targets):
+    """Mean cross-entropy and its gradient w.r.t. ``logits``.
+
+    logits: (B,K) float array, targets: (B,) int action indices in [0,K).
+    Returns ``(loss, grad_logits, probs)`` with ``grad_logits`` float32 and
+    ``loss`` a Python float.
+    """
+    logits = np.asarray(logits, dtype=np.float64)
+    targets = np.asarray(targets, dtype=int).ravel()
+    if logits.ndim != 2:
+        raise ValueError(f"logits must be rank 2, got shape {logits.shape}")
+    if targets.shape[0] != logits.shape[0]:
+        raise ValueError(
+            f"expected {logits.shape[0]} targets, got {targets.shape[0]}")
+    shifted = logits - logits.max(axis=1, keepdims=True)
+    log_norm = np.log(np.exp(shifted).sum(axis=1, keepdims=True))
+    log_probs = shifted - log_norm
+    rows = np.arange(logits.shape[0])
+    loss = float(-np.mean(log_probs[rows, targets]))
+    probs = np.exp(log_probs)
+    grad = probs.copy()
+    grad[rows, targets] -= 1.0
+    grad = (grad / logits.shape[0]).astype(np.float32)
+    return loss, grad, probs
 
 
 def _pellet_weight_mask(pellet_xy, sigma=4.0, boost=6.0):
@@ -58,7 +84,8 @@ class _Trainer:
                  pred_sigreg_weight=0.0, pred_sadl_weight=0.0,
                  pred_sadl_site="latent",
                  reward_weight=2.0, dec_weight=0.25, variance_weight=1.0,
-                 rollout_steps=0, rollout_weight=1.0):
+                 rollout_steps=0, rollout_weight=1.0,
+                 action_aux=False, action_aux_weight=0.1):
         self.model = model
         self.ema = ema
         self.reward_weight = float(reward_weight)
@@ -113,12 +140,52 @@ class _Trainer:
             if self.pred_sadl_weight > 0 else None)
         self.rollout_steps = int(rollout_steps)
         self.rollout_weight = float(rollout_weight)
+        # Opt-in action-conditioned auxiliary head: a single linear layer
+        # H_pred (predictor's final hidden activation, the SADL supply site)
+        # -> n_actions logits trained with cross-entropy against the action
+        # taken at that transition.  The head lives on the trainer, not on
+        # the model: it adds no checkpoint keys, is never used by planning or
+        # evaluation, and is not created at all when action_aux=False (so the
+        # default and all existing paths stay bitwise unchanged).  Its fixed
+        # init seed 0 does not touch the model/data RNG streams.
+        self.action_aux = bool(action_aux)
+        self.action_aux_weight = float(action_aux_weight)
+        if self.action_aux_weight < 0.0:
+            raise ValueError("action_aux_weight must be non-negative")
+        if self.action_aux and self.action_aux_weight <= 0.0:
+            raise ValueError("action_aux=True requires action_aux_weight > 0")
+        self.action_head = None
+        if self.action_aux:
+            self.action_head = Linear(
+                model.arch["pred"][-2], model.n_actions,
+                np.random.default_rng(0))
         self.enc_tgt = MLP(model.arch["enc"], seed=999)
         self._sync_target(hard=True)
         params = []
         for name in ("enc", "pred", "reward", "dec", "pellet", "agenth"):
             params += model.nets[name].params_and_grads()
+        if self.action_head is not None:
+            params.append((self.action_head.W, self.action_head.gW))
+            params.append((self.action_head.b, self.action_head.gb))
         self.opt = Adam(params, lr=lr)
+
+    def _action_aux_loss(self, h_pred, targets, scale=1.0):
+        """Cross-entropy action classification from the predictor's H_pred.
+
+        Returns ``(loss, grad_h_pred, accuracy)``.  Side effect: overwrites
+        ``action_head.gW/gb`` with ``scale * action_aux_weight`` times the
+        cross-entropy gradients, so callers that evaluate several sites in
+        one step must accumulate/restore the head gradients themselves.
+        ``grad_h_pred`` is the (already weighted and scaled) gradient to add
+        at the H_pred hidden site.
+        """
+        logits = self.action_head.forward(h_pred)
+        loss, g_logits, _ = _cross_entropy_loss_and_grad(logits, targets)
+        acc = float(np.mean(
+            np.argmax(logits, axis=1) == np.asarray(targets, dtype=int).ravel()))
+        w = np.float32(scale * self.action_aux_weight)
+        grad_h = self.action_head.backward(g_logits * w)
+        return loss, grad_h, acc
 
     def _sync_target(self, hard=False):
         for l, lt in zip(self.model.nets["enc"].layers, self.enc_tgt.layers):
@@ -137,15 +204,17 @@ class _Trainer:
 
         z0: (B,D) online encoder outputs (start states).
         fa_seq: (B,H) int actions. fn_seq: (B,H,32,32) true future frames.
-        Returns (loss, gz0, geom_sig_loss, geom_sadl_loss) with gz0 the
-        gradient w.r.t. z0 (flows to encoder).  When predictor geometry
-        weights are enabled the same demand/SADL terms are applied at every
-        imagined step's (H_pred, Z_pred) site; otherwise the last two return
-        values are 0.0.
+        Returns ``(loss, gz0, geom_sig_loss, geom_sadl_loss, aux_loss)`` with
+        gz0 the gradient w.r.t. z0 (flows to encoder).  When predictor
+        geometry weights are enabled the same demand/SADL terms are applied
+        at every imagined step's (H_pred, Z_pred) site.  When ``action_aux``
+        is enabled the action head is applied to every imagined step's
+        H_pred against ``fa_seq[:, k]`` (uniform mean over the H steps).
 
-        All three returned losses are averaged over the H steps and every
-        gradient returned or merged into the predictor layers is scaled by
-        the same 1/H (and the MSE part by ``rollout_weight``), so the gradient
+        All returned losses are averaged over the H steps and every gradient
+        returned or merged into the predictor layers is scaled by the same
+        1/H (the MSE part by ``rollout_weight``, geometry terms by their own
+        lambdas, the action head by ``action_aux_weight``), so the gradient
         is exactly the gradient of the scalar loss that ``step`` adds.
         """
         m = self.model
@@ -154,7 +223,15 @@ class _Trainer:
         H = fa_seq.shape[1]
         nA = m.n_actions
         pred_geom = (self.pred_sigreg_weight > 0
-                     or self.pred_sadl is not None or self.pred_residual)
+                     or self.pred_sadl is not None or self.pred_residual
+                     or self.action_head is not None)
+        head = self.action_head
+        # Preserve head grads already accumulated by the single-step branch
+        # (step() runs single-step backward before calling this branch).
+        head_grad_prev = ((head.gW.copy(), head.gb.copy())
+                          if head is not None else None)
+        head_acc = ([np.zeros_like(head.W), np.zeros_like(head.b)]
+                    if head is not None else None)
         # stop-grad targets: EMA encoder on true future frames
         zt = self.enc_tgt.forward(
             to_patches(fn_seq.reshape(-1, CANVAS, CANVAS))).reshape(B, H, D)
@@ -184,7 +261,7 @@ class _Trainer:
         # loss_roll); geometry terms are weighted only by their own lambdas.
         acc = [(np.zeros_like(l.gW), np.zeros_like(l.gb)) for l in pred.layers]
         loss, gz_next, decay = 0.0, None, 1.0
-        geom_sig_loss, geom_sadl_loss = 0.0, 0.0
+        geom_sig_loss, geom_sadl_loss, aux_loss = 0.0, 0.0, 0.0
         inv_H = 1.0 / H
         for k in reversed(range(H)):
             pred._cache = caches[k]
@@ -209,6 +286,14 @@ class _Trainer:
                         h_hats[k], geom_z_k)
                     geom_sadl_loss += lsadl_k * inv_H
                     grad_h_site = (self.pred_sadl_weight * inv_H) * grad_h_k
+            if head is not None:
+                l_aux_k, g_h_aux_k, _ = self._action_aux_loss(
+                    h_hats[k], fa_seq[:, k], scale=inv_H)
+                aux_loss += l_aux_k * inv_H
+                head_acc[0] += head.gW
+                head_acc[1] += head.gb
+                grad_h_site = (g_h_aux_k if grad_h_site is None
+                               else grad_h_site + g_h_aux_k)
             if gz_next is not None:
                 g = g + gz_next
             if pred_geom:
@@ -224,7 +309,10 @@ class _Trainer:
         for (sW, sb), (aW, ab), l in zip(saved, acc, pred.layers):
             l.gW[:] = sW + aW
             l.gb[:] = sb + ab
-        return loss, gz_next, geom_sig_loss, geom_sadl_loss
+        if head is not None:
+            head.gW[:] = head_grad_prev[0] + head_acc[0]
+            head.gb[:] = head_grad_prev[1] + head_acc[1]
+        return loss, gz_next, geom_sig_loss, geom_sadl_loss, aux_loss
 
     def step(self, ft, fa, fn, shaped, rft, rfa, rshaped, pellet_xy,
              agent_xy, aux_weight=1.0, seq=None):
@@ -239,7 +327,8 @@ class _Trainer:
         h, z = m.nets["enc"].forward_with_hidden(to_patches(ft))
         pa = np.concatenate([z, one_hot(fa, m.n_actions)], axis=1)
         pred_geom = (self.pred_sigreg_weight > 0
-                     or self.pred_sadl is not None or self.pred_residual)
+                     or self.pred_sadl is not None or self.pred_residual
+                     or self.action_head is not None)
         pred_delta = None
         if self.pred_residual:
             pred_h, pred_delta, pred_z = m.nets["pred"].forward_residual(pa)
@@ -265,12 +354,23 @@ class _Trainer:
             loss_pred_sadl, grad_pred_h, pred_sadl_diag = \
                 self.pred_sadl.loss_and_grad(pred_h, pred_geom_z)
             g_pred_sadl_h = self.pred_sadl_weight * grad_pred_h
+        # Optional action-conditioned auxiliary head at H_pred (the SADL
+        # supply site): cross-entropy H_pred -> a_t.  The head's own grads
+        # are written in place; the H_pred site gradient is added below.
+        loss_action, g_pred_action_h, action_acc = 0.0, None, 0.0
+        if self.action_head is not None:
+            loss_action, g_pred_action_h, action_acc = \
+                self._action_aux_loss(pred_h, fa, scale=1.0)
+        g_pred_hidden = g_pred_sadl_h
+        if g_pred_action_h is not None:
+            g_pred_hidden = (g_pred_action_h if g_pred_hidden is None
+                             else g_pred_hidden + g_pred_action_h)
         g_pred_out = g
         if g_pred_sig is not None:
             g_pred_out = g_pred_out + self.pred_sigreg_weight * g_pred_sig
         if pred_geom:
             g_pa = m.nets["pred"].backward_from_sites(
-                g_pred_out, g_pred_sadl_h)
+                g_pred_out, g_pred_hidden)
         else:
             g_pa = m.nets["pred"].backward(g_pred_out)
         # ---- multi-step rollout branch (opt-in): train the predictor on
@@ -278,10 +378,12 @@ class _Trainer:
         # seq = (fa_seq (B,H), fn_seq (B,H,32,32)); starts from z above.
         loss_roll, g_roll_z0 = 0.0, None
         loss_roll_pred_sig, loss_roll_pred_sadl = 0.0, 0.0
+        loss_roll_action = 0.0
         if self.rollout_steps > 0 and seq is not None:
             fa_seq, fn_seq = seq
             (loss_roll, g_roll_z0, loss_roll_pred_sig,
-             loss_roll_pred_sadl) = self._rollout_branch(z, fa_seq, fn_seq)
+             loss_roll_pred_sadl, loss_roll_action) = \
+                self._rollout_branch(z, fa_seq, fn_seq)
         # variance floor: keep latent dims alive (std >= 1)
         std = z.std(axis=0)
         loss_var = float(np.mean(np.maximum(0.0, 1.0 - std) ** 2))
@@ -372,6 +474,9 @@ class _Trainer:
         if self.pred_sadl is not None:
             loss += self.pred_sadl_weight * (loss_pred_sadl
                                              + loss_roll_pred_sadl)
+        if self.action_head is not None:
+            loss += self.action_aux_weight * (loss_action
+                                              + loss_roll_action)
         # Keep the original stats keys/order when SADL is off.
         stats = {"loss": loss, "pred": loss_pred, "rew": loss_rew,
                  "dec": loss_dec, "var": loss_var,
@@ -398,6 +503,9 @@ class _Trainer:
             stats["pred_sadl_uses_excitation"] = float(
                 pred_sadl_diag["active_supply"] == "excitation")
         stats["roll"] = loss_roll
+        if self.action_head is not None:
+            stats["action_aux"] = loss_action + loss_roll_action
+            stats["action_aux_acc"] = action_acc
         return stats
 
 
@@ -502,7 +610,8 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                   pred_sadl_site="latent",
                   lr=3e-4, reward_weight=2.0, dec_weight=0.25,
                   variance_weight=1.0,
-                  rollout_steps=0, rollout_weight=1.0, history=None):
+                  rollout_steps=0, rollout_weight=1.0, history=None,
+                  action_aux=False, action_aux_weight=0.1):
     rng = np.random.default_rng(seed)
     trainer = _Trainer(model, lr=lr, sigreg_weight=sigreg_weight,
                        sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
@@ -517,7 +626,9 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                        dec_weight=dec_weight,
                        variance_weight=variance_weight,
                        rollout_steps=rollout_steps,
-                       rollout_weight=rollout_weight)
+                       rollout_weight=rollout_weight,
+                       action_aux=action_aux,
+                       action_aux_weight=action_aux_weight)
     t0 = time.time()
     for step in range(1, steps + 1):
         d = data_fn(rng)  # fresh data every step: no memorization possible
@@ -550,7 +661,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  pred_sigreg_weight=0.0, pred_sadl_weight=0.0,
                  pred_residual=False, pred_sadl_site="latent", history=None,
                  lr=3e-4, reward_weight=2.0, dec_weight=0.25,
-                 variance_weight=1.0):
+                 variance_weight=1.0, action_aux=False,
+                 action_aux_weight=0.1):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -584,6 +696,16 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     raw SIGReg) or "residual" (H_pred -> delta with scale-invariant
     NormalizedSIGReg; requires pred_residual=True).
 
+    action_aux=True (default False) adds an opt-in action-conditioned
+    auxiliary objective: a linear 5-class head on the predictor's final
+    hidden activation H_pred (the same site SADL writes to) is trained with
+    cross-entropy to classify the action taken at each transition, at both
+    the single-step site and every unrolled rollout step, with loss weight
+    ``action_aux_weight`` (default 0.1).  The head is owned by the trainer,
+    not the model: no checkpoint keys or model parameters change, it is
+    unused at evaluation/planning time, and action_aux=False leaves every
+    existing training path bitwise unchanged.
+
     If ``history`` is a list, one diagnostics dictionary is appended per
     training step.
 
@@ -613,7 +735,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                          reward_weight=reward_weight,
                          dec_weight=dec_weight,
                          variance_weight=variance_weight,
-                         history=history)
+                         history=history, action_aux=action_aux,
+                         action_aux_weight=action_aux_weight)
 
 
 def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
@@ -625,7 +748,8 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   pred_sigreg_weight=0.0, pred_sadl_weight=0.0,
                   pred_residual=False, pred_sadl_site="latent",
                   history=None, lr=3e-4, reward_weight=2.0,
-                  dec_weight=0.25, variance_weight=1.0):
+                  dec_weight=0.25, variance_weight=1.0,
+                  action_aux=False, action_aux_weight=0.1):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -635,6 +759,10 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     uses a residual predictor ``z + delta`` (same parameters/checkpoint
     keys); ``pred_sadl_site="residual"`` moves the predictor geometry to the
     action-residual channel with a scale-invariant NormalizedSIGReg demand.
+    ``action_aux=True`` (default False) adds the opt-in linear H_pred ->
+    action cross-entropy auxiliary head, weighted by ``action_aux_weight``
+    (default 0.1); the head lives on the trainer (no model/checkpoint
+    changes) and is unused at evaluation time.
     """
     frames = np.asarray(frames, dtype=np.float32)
     actions = np.asarray(actions, dtype=int)
@@ -666,4 +794,5 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                          lr=lr, reward_weight=reward_weight,
                          dec_weight=dec_weight,
                          variance_weight=variance_weight,
-                         history=history)
+                         history=history, action_aux=action_aux,
+                         action_aux_weight=action_aux_weight)

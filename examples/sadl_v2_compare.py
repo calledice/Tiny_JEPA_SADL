@@ -117,6 +117,7 @@ HISTORY_KEYS = [
     "pred_sig", "pred_sadl", "pred_sadl_gap",
     "pred_bridge_active", "pred_sadl_uses_excitation",
     "pred_z_effective_rank", "pred_h_effective_rank",
+    "action_aux", "action_aux_acc",
 ]
 
 
