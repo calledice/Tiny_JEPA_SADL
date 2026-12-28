@@ -1,0 +1,541 @@
+"""Pre-declared v3 screening: residual vs rollout vs rollout + SADL@residual.
+
+Screening only (NOT the formal pre-registered test), on held-out seeds
+103,104,105.  The protocol and go/no-go criteria were written before any
+screening run in experiments/sadl_trial_v3/screening_protocol.md; this script
+implements those criteria verbatim and records the protocol sha256.
+
+Arms (fixed order):
+  * residual:              pred_residual=True
+  * rollout:               pred_residual=True, rollout_steps=4
+  * rollout_sadl_residual: pred_residual=True, rollout_steps=4,
+                           pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+                           pred_sadl_site="residual"
+
+Run (pure numpy)::
+
+    /c/ProgramData/miniforge3/python examples/sadl_v3_screen.py \
+        --out experiments/sadl_trial_v3/screening.json \
+        2>&1 | tee experiments/sadl_trial_v3/screening.log
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import sys
+import time
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXAMPLES = os.path.join(ROOT, "examples")
+for _p in (ROOT, EXAMPLES):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import latent_planning_eval as lpe  # noqa: E402
+import sadl_v2_compare as v2  # noqa: E402
+from tiny_jepa._orby import collect_episodes  # noqa: E402
+from tiny_jepa.train import train_on_data  # noqa: E402
+
+SCREEN_ARMS = {
+    "residual": {"pred_residual": True},
+    "rollout": {"pred_residual": True, "rollout_steps": 4},
+    "rollout_sadl_residual": {
+        "pred_residual": True,
+        "rollout_steps": 4,
+        "pred_sigreg_weight": 0.03,
+        "pred_sadl_weight": 0.01,
+        "pred_sadl_site": "residual",
+    },
+}
+
+PROTOCOL_REL = "experiments/sadl_trial_v3/screening_protocol.md"
+
+HISTORICAL_HASHES = {
+    "experiments/sadl_compare/results.json":
+        "342d6273d925f158e62d4b6cc4dfa786f00629c16bb27559535fcc043c34096d",
+    "experiments/latent_planning/results.json":
+        "915c4b7d7abb5998fc7351bc8462f2067a4f7bafd21535b71409ac1eb74774e1",
+    "experiments/sadl_trial/results.json":
+        "fc167d39781b9311afc690874389dad7093b39179948588f9dbdb581eb8e0750",
+    "experiments/sadl_trial_v2/results.json":
+        "b0b1a20e28eb9baf2311cd2fa32538cfb966fb7d88d90bd9e80f305364cbcb05",
+}
+
+# Pre-declared numeric thresholds (screening_protocol.md section 4).
+TOL_PRED = 0.02
+TOL_PLAN = 0.05
+ROUTE_PRED_DELTA = 0.02
+ROUTE_PLAN_DELTA = 0.10
+PLAN_FLOOR = 0.75
+STRICT_EPS = 1e-12
+
+
+def _improvement(new_vals, ref_vals, higher_is_better):
+    """Per-seed improvement of ``new`` over ``ref`` (positive = better)."""
+    a = np.asarray(new_vals, dtype=np.float64)
+    b = np.asarray(ref_vals, dtype=np.float64)
+    return (a - b) if higher_is_better else (b - a)
+
+
+def _vals_map(arm_data, metric):
+    return {int(r["seed"]): float(r["metrics"][metric])
+            for r in arm_data["runs"]
+            if r.get("status") == "completed"}
+
+
+def _decide(result, seeds):
+    """Apply the pre-declared go/no-go criteria verbatim."""
+    arms = result["arms"]
+    expected = list(seeds)
+    complete = bool(result["budget"]["complete"])
+    aligned = complete
+    for arm in SCREEN_ARMS:
+        runs = arms.get(arm, {}).get("runs", [])
+        if ([int(r.get("seed", -1)) for r in runs] != expected
+                or any(r.get("status") != "completed" or "metrics" not in r
+                       for r in runs)):
+            aligned = False
+    hashes_ok = all(
+        h.get("unchanged", False)
+        for h in result["integrity"]["historical_hashes"].values())
+    g0 = bool(complete and aligned and hashes_ok
+              and result["budget"]["completed_runs"]
+              == result["budget"]["planned_runs"])
+
+    if not aligned:
+        return {
+            "verdict": "NO_GO",
+            "status": "incomplete",
+            "G0_completion_and_integrity": g0,
+            "G1_sadl_incremental": False,
+            "G2_pipeline_and_control_guards": False,
+            "basis": "screening incomplete: not all 9 runs completed or "
+                     "metrics are missing; no go decision from partial data",
+        }
+
+    def series(arm, metric):
+        mp = _vals_map(arms[arm], metric)
+        return [mp[s] for s in expected]
+
+    A = "residual"
+    R = "rollout"
+    C = "rollout_sadl_residual"
+    pred_A, pred_R, pred_C = (series(a, "pred_norm_mse")
+                              for a in (A, R, C))
+    plan_A, plan_R, plan_C = (
+        series(a, "latent_value_cem_pellets_per_episode")
+        for a in (A, R, C))
+
+    imp_pred = _improvement(pred_C, pred_R, higher_is_better=False)
+    imp_plan = _improvement(plan_C, plan_R, higher_is_better=True)
+    imp_pred_A = _improvement(pred_C, pred_A, higher_is_better=False)
+    imp_plan_A = _improvement(plan_C, plan_A, higher_is_better=True)
+    imp_pred_R = _improvement(pred_R, pred_A, higher_is_better=False)
+    imp_plan_R = _improvement(plan_R, plan_A, higher_is_better=True)
+
+    def _mean(x):
+        return float(np.mean(x))
+
+    delta_pred = _mean(imp_pred)
+    delta_plan = _mean(imp_plan)
+    delta_pred_A = _mean(imp_pred_A)
+    delta_plan_A = _mean(imp_plan_A)
+    delta_pred_R = _mean(imp_pred_R)
+    delta_plan_R = _mean(imp_plan_R)
+    cand_plan_mean = _mean(plan_C)
+
+    route_p = bool(
+        all(x > STRICT_EPS for x in imp_pred)
+        and delta_pred >= ROUTE_PRED_DELTA - 1e-12
+        and delta_plan >= -TOL_PLAN - 1e-12)
+    route_q = bool(
+        all(x > STRICT_EPS for x in imp_plan)
+        and delta_plan >= ROUTE_PLAN_DELTA - 1e-12
+        and cand_plan_mean >= PLAN_FLOOR - 1e-12
+        and delta_pred >= -TOL_PRED - 1e-12)
+    g1 = bool(route_p or route_q)
+
+    c_vs_a_noninf = bool(
+        delta_pred_A >= -TOL_PRED - 1e-12
+        and delta_plan_A >= -TOL_PLAN - 1e-12
+        and (delta_pred_A > STRICT_EPS or delta_plan_A > STRICT_EPS))
+    r_vs_a_noninf = bool(
+        delta_pred_R >= -TOL_PRED - 1e-12
+        and delta_plan_R >= -TOL_PLAN - 1e-12)
+    g2 = bool(c_vs_a_noninf and r_vs_a_noninf)
+
+    go = bool(g0 and g1 and g2)
+    if go:
+        basis = ("all pre-declared screening go criteria met: complete 9/9 "
+                 "runs, Gate B precursor route passed and pipeline/rollout "
+                 "guards non-inferior; proceed to separate formal "
+                 "preregistration on seeds 0-9")
+    else:
+        failed = []
+        if not g0:
+            failed.append("G0 completion/integrity")
+        if not g1:
+            failed.append("G1 SADL incremental (Gate B precursor)")
+        if not g2:
+            failed.append("G2 pipeline/rollout guard")
+        basis = ("pre-declared go criteria not met: " + ", ".join(failed)
+                 + "; do not run formal seeds")
+    return {
+        "verdict": "GO" if go else "NO_GO",
+        "status": "complete",
+        "G0_completion_and_integrity": g0,
+        "G1_sadl_incremental": g1,
+        "G1_route_P_prediction": route_p,
+        "G1_route_Q_planning": route_q,
+        "G2_pipeline_and_control_guards": g2,
+        "G2_candidate_vs_residual_non_inferior": c_vs_a_noninf,
+        "G2_rollout_vs_residual_non_inferior": r_vs_a_noninf,
+        "paired_3_seed": {
+            "seeds": expected,
+            "imp_pred_C_vs_R_seedwise": imp_pred.tolist(),
+            "imp_plan_C_vs_R_seedwise": imp_plan.tolist(),
+            "imp_pred_C_vs_A_seedwise": imp_pred_A.tolist(),
+            "imp_plan_C_vs_A_seedwise": imp_plan_A.tolist(),
+            "imp_pred_R_vs_A_seedwise": imp_pred_R.tolist(),
+            "imp_plan_R_vs_A_seedwise": imp_plan_R.tolist(),
+            "mean_pred_C_vs_R": delta_pred,
+            "mean_plan_C_vs_R": delta_plan,
+            "mean_pred_C_vs_A": delta_pred_A,
+            "mean_plan_C_vs_A": delta_plan_A,
+            "mean_pred_R_vs_A": delta_pred_R,
+            "mean_plan_R_vs_A": delta_plan_R,
+            "candidate_mean_pellets_per_episode": cand_plan_mean,
+            "validity_floor": PLAN_FLOOR,
+        },
+        "thresholds": {
+            "tol_pred": TOL_PRED,
+            "tol_plan": TOL_PLAN,
+            "route_pred_delta_min": ROUTE_PRED_DELTA,
+            "route_plan_delta_min": ROUTE_PLAN_DELTA,
+            "planning_validity_floor": PLAN_FLOOR,
+            "strict_eps": STRICT_EPS,
+        },
+        "basis": basis,
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument(
+        "--out", default="experiments/sadl_trial_v3/screening.json")
+    parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--seeds", default="103,104,105")
+    parser.add_argument("--steps", type=int, default=600)
+    parser.add_argument("--batch", type=int, default=128)
+    parser.add_argument("--train-episodes", type=int, default=64)
+    parser.add_argument("--train-ep-len", type=int, default=32)
+    parser.add_argument("--train-seed", type=int, default=12345)
+    parser.add_argument("--eval-episodes", type=int, default=16)
+    parser.add_argument("--eval-ep-len", type=int, default=32)
+    parser.add_argument("--eval-seed", type=int, default=54321)
+    parser.add_argument("--plan-episodes", type=int, default=24)
+    parser.add_argument("--plan-ep-len", type=int, default=64)
+    parser.add_argument("--plan-seed", type=int, default=9000)
+    parser.add_argument("--pred-samples", type=int, default=1024)
+    parser.add_argument("--pred-seed", type=int, default=777)
+    parser.add_argument("--sigreg-m", type=int, default=128)
+    parser.add_argument("--value-sigma", type=float, default=8.0)
+    parser.add_argument("--value-imagined", type=int, default=4000)
+    parser.add_argument("--value-steps", type=int, default=1500)
+    parser.add_argument("--value-hidden", type=int, default=64)
+    parser.add_argument("--value-lr", type=float, default=1e-3)
+    parser.add_argument("--max-seconds", type=float, default=900.0)
+    args = parser.parse_args(argv)
+
+    if os.path.exists(args.out) and not args.overwrite:
+        raise SystemExit(
+            f"refusing to overwrite existing {args.out} without --overwrite")
+
+    seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
+    if seeds != [103, 104, 105]:
+        raise ValueError(
+            "pre-declared screening requires seeds 103,104,105 in order")
+
+    protocol_path = os.path.join(ROOT, PROTOCOL_REL)
+    if not os.path.exists(protocol_path):
+        raise SystemExit(f"missing pre-declared protocol {PROTOCOL_REL}")
+
+    historical = {}
+    for rel, expected in HISTORICAL_HASHES.items():
+        path = os.path.join(ROOT, rel)
+        if os.path.exists(path):
+            actual = v2._sha256(path)
+            historical[rel] = {
+                "expected": expected,
+                "actual": actual,
+                "unchanged": actual == expected,
+            }
+        else:
+            historical[rel] = {
+                "expected": expected, "actual": None, "unchanged": False,
+            }
+
+    print(f"collecting training data: {args.train_episodes} x "
+          f"{args.train_ep_len} (seed {args.train_seed})", flush=True)
+    train_data = collect_episodes(
+        args.train_episodes, args.train_ep_len, seed=args.train_seed)
+    heldout = collect_episodes(
+        args.eval_episodes, args.eval_ep_len, seed=args.eval_seed)
+
+    result = {
+        "experiment": "pre-declared v3 screening (NOT formal): residual vs "
+                      "rollout vs rollout_sadl_residual",
+        "screening_protocol_file": PROTOCOL_REL,
+        "screening_protocol_sha256": v2._sha256(protocol_path),
+        "script_sha256": v2._sha256(os.path.abspath(__file__)),
+        "note": "development screening on held-out seeds 103-105; not the "
+                "pre-registered formal test and not a formal result",
+        "config": {
+            "arms": {a: SCREEN_ARMS[a] for a in SCREEN_ARMS},
+            "seeds": seeds,
+            "steps": args.steps,
+            "batch": args.batch,
+            "lr": 3e-4,
+            "optimizer": "Adam (train.py default)",
+            "sigreg_m": args.sigreg_m,
+            "rollout_steps_by_arm": {
+                a: int(SCREEN_ARMS[a].get("rollout_steps", 0))
+                for a in SCREEN_ARMS},
+            "train_data": {
+                "episodes": args.train_episodes,
+                "ep_len": args.train_ep_len,
+                "seed": args.train_seed,
+                "transitions": int(train_data["actions"].size),
+            },
+            "heldout_data": {
+                "episodes": args.eval_episodes,
+                "ep_len": args.eval_ep_len,
+                "seed": args.eval_seed,
+            },
+            "planning": {
+                "episodes": args.plan_episodes,
+                "ep_len": args.plan_ep_len,
+                "plan_seed": args.plan_seed,
+                "planner": "latent_value_cem",
+                "horizon": 4,
+                "n_samples": 64,
+                "n_elite": 16,
+                "n_iters": 3,
+                "candidate_rollouts_per_decision": 64 * 3,
+                "action_budget": args.plan_episodes * args.plan_ep_len,
+                "strict_view": "encode + nets['pred'] only",
+                "uses_forbidden_shortcuts": False,
+            },
+            "value_head": {
+                "sigma": args.value_sigma,
+                "imagined_latents": args.value_imagined,
+                "max_rollout": 5,
+                "fit_steps": args.value_steps,
+                "hidden": args.value_hidden,
+                "lr": args.value_lr,
+                "seed": 0,
+            },
+            "pred_samples": args.pred_samples,
+            "pred_seed": args.pred_seed,
+        },
+        "environment": {
+            "python": sys.version.split()[0],
+            "numpy": np.__version__,
+            "platform": platform.platform(),
+            "git_commit": v2._git_commit(),
+        },
+        "integrity": {"historical_hashes": historical},
+        "budget": {
+            "max_seconds": args.max_seconds,
+            "exceeded": False,
+            "completed_runs": 0,
+            "planned_runs": len(SCREEN_ARMS) * len(seeds),
+            "completion_rate": 0.0,
+            "failure_counts": {
+                "none": 0,
+                "training_error": 0,
+                "evaluation_error": 0,
+                "budget_exceeded": 0,
+            },
+        },
+        "arms": {},
+    }
+
+    t_start = time.time()
+    for arm in SCREEN_ARMS:
+        kwargs = SCREEN_ARMS[arm]
+        print(f"=== arm {arm}: {kwargs} ===", flush=True)
+        runs = []
+        for seed in seeds:
+            if time.time() - t_start > args.max_seconds:
+                result["budget"]["exceeded"] = True
+                result["budget"]["failure_counts"]["budget_exceeded"] += 1
+                print(f"  [{arm}] seed {seed}: skipped (budget exceeded)",
+                      flush=True)
+                runs.append({
+                    "seed": seed, "status": "error",
+                    "failure_class": "budget_exceeded",
+                    "error": "wall-clock budget exceeded",
+                })
+                continue
+            t0 = time.time()
+            hist = []
+            try:
+                model = train_on_data(
+                    train_data["frames"], train_data["actions"],
+                    train_data["shaped"],
+                    pellet_xy=train_data["pellet"],
+                    agent_xy=train_data["agentxy"],
+                    steps=args.steps, batch=args.batch, seed=seed,
+                    log_every=0, sigreg_m=args.sigreg_m, history=hist,
+                    **kwargs)
+            except Exception as e:  # noqa: BLE001 - record failure class
+                t_train = time.time() - t0
+                result["budget"]["failure_counts"]["training_error"] += 1
+                print(f"  [{arm}] seed {seed}: training_error {e!r} "
+                      f"({t_train:.1f}s)", flush=True)
+                runs.append({
+                    "seed": seed, "status": "error",
+                    "failure_class": "training_error",
+                    "error": repr(e), "train_seconds": t_train,
+                })
+                continue
+            t_train = time.time() - t0
+            params = v2._param_count(model)
+            t1 = time.time()
+            try:
+                value_head, v_info = lpe.build_latent_value(
+                    model, train_data, sigma=args.value_sigma,
+                    n_imagined=args.value_imagined, steps=args.value_steps,
+                    batch=args.batch, lr=args.value_lr, seed=0,
+                    hidden=args.value_hidden)
+                t_value = time.time() - t1
+                t2 = time.time()
+                diag = lpe.latent_geometry_diagnostics(
+                    model, train_data, heldout, value_head,
+                    pred_samples=args.pred_samples, pred_seed=args.pred_seed,
+                    sigma=args.value_sigma)
+                rep = v2._representation_diagnostics(
+                    model, heldout, args.pred_samples, args.pred_seed)
+                t_diag = time.time() - t2
+                t3 = time.time()
+                plan = v2._evaluate_planning(
+                    model, value_head, args.plan_episodes,
+                    args.plan_ep_len, args.plan_seed)
+                t_plan = time.time() - t3
+            except Exception as e:  # noqa: BLE001 - record failure class
+                result["budget"]["failure_counts"]["evaluation_error"] += 1
+                print(f"  [{arm}] seed {seed}: evaluation_error {e!r}",
+                      flush=True)
+                runs.append({
+                    "seed": seed, "status": "error",
+                    "failure_class": "evaluation_error",
+                    "error": repr(e), "train_seconds": t_train,
+                })
+                continue
+
+            pred_mse = float(diag["pred_mse_1step"])
+            copy_mse = float(diag["copy_latent_mse_1step"])
+            metrics = {
+                "pred_mse_1step": pred_mse,
+                "copy_latent_mse_1step": copy_mse,
+                "pred_norm_mse": pred_mse / copy_mse,
+                "latent_value_cem_pellets_per_episode": float(
+                    plan["pellets_per_episode"]),
+                "latent_value_cem_mean_distance_px": float(
+                    plan["mean_distance_px"]),
+                "action_explained_latent_variance_fraction": float(
+                    diag["action_explained_latent_variance_fraction"]),
+                "predictor_action_to_state_variance_ratio": float(
+                    diag["predictor_action_to_state_variance_ratio"]),
+                "value_real_corr": float(diag["value_real_corr"]),
+                "value_imag1_corr": float(diag["value_imag1_corr"]),
+            }
+            metrics.update(rep)
+
+            print(
+                f"  [{arm}] seed {seed}: train={t_train:.1f}s "
+                f"value={t_value:.1f}s diag={t_diag:.1f}s "
+                f"plan={t_plan:.1f}s "
+                f"pred_norm={metrics['pred_norm_mse']:.4f} "
+                f"pellets="
+                f"{metrics['latent_value_cem_pellets_per_episode']:.3f} "
+                f"actfrac="
+                f"{metrics['action_explained_latent_variance_fraction']:.4f} "
+                f"actvar="
+                f"{metrics['predictor_action_to_state_variance_ratio']:.4f} "
+                f"v_imag={metrics['value_imag1_corr']:.3f} "
+                f"z_erank={rep['z_effective_rank']:.2f} "
+                f"pred_erank={rep['pred_z_effective_rank']:.2f}",
+                flush=True)
+            runs.append({
+                "seed": seed,
+                "status": "completed",
+                "failure_class": "none",
+                "param_count": params,
+                "train_seconds": t_train,
+                "value_head_seconds": t_value,
+                "diagnostics_seconds": t_diag,
+                "plan_seconds": t_plan,
+                "total_seconds": t_train + t_value + t_diag + t_plan,
+                "value_head_train": v_info,
+                "diagnostics": diag,
+                "representation_diagnostics": rep,
+                "metrics": metrics,
+                "per_episode_pellets": plan["per_episode_pellets"],
+                "mean_distance_per_episode":
+                    plan["mean_distance_per_episode"],
+                "action_histogram": plan["action_histogram"],
+                "train_history_summary": v2._summarize_history(hist),
+            })
+            result["budget"]["completed_runs"] += 1
+            result["budget"]["failure_counts"]["none"] += 1
+        result["arms"][arm] = {
+            "config": {"train_kwargs": kwargs},
+            "runs": runs,
+            "summary": v2._summary_numeric(runs),
+            "cost_summary": v2._cost_summary(runs),
+        }
+
+    planned = result["budget"]["planned_runs"]
+    completed = result["budget"]["completed_runs"]
+    result["budget"]["completion_rate"] = (
+        float(completed / planned) if planned else 0.0)
+    result["budget"]["complete"] = bool(
+        completed == planned and not result["budget"]["exceeded"])
+    result["budget"]["wall_seconds"] = time.time() - t_start
+    result["decision"] = _decide(result, seeds)
+
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1)
+    print(f"wrote {args.out}", flush=True)
+
+    print("\n=== screening summary (mean +/- std over seeds 103-105) ===",
+          flush=True)
+    for arm in SCREEN_ARMS:
+        summ = result["arms"][arm]["summary"]
+        print(f"[{arm}]", flush=True)
+        for key in ("pred_mse_1step", "copy_latent_mse_1step",
+                    "pred_norm_mse",
+                    "latent_value_cem_pellets_per_episode",
+                    "action_explained_latent_variance_fraction",
+                    "predictor_action_to_state_variance_ratio",
+                    "value_real_corr", "value_imag1_corr",
+                    "z_effective_rank", "pred_z_effective_rank"):
+            if key in summ:
+                m = summ[key]
+                print(f"  {key:44s} {m['mean']:.4f} +/- {m['std']:.4f}",
+                      flush=True)
+    print("budget:", json.dumps(result["budget"]), flush=True)
+    print("integrity:", json.dumps(result["integrity"]), flush=True)
+    print("decision:", json.dumps(result["decision"], indent=1), flush=True)
+
+
+if __name__ == "__main__":
+    main()
