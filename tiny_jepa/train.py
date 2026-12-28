@@ -62,6 +62,68 @@ def _cross_entropy_loss_and_grad(logits, targets):
     return loss, grad, probs
 
 
+def _action_swap_infonce_loss_and_grad(pred_next, z_target, targets,
+                                       tau=1.0, weight=1.0):
+    """Action-swap InfoNCE loss and its gradient w.r.t. ``pred_next``.
+
+    ``pred_next`` is (B, A, D): the predicted next latents for every
+    candidate action a = 0..A-1 from the same latent z_t.  ``z_target`` is
+    (B, D): the stop-grad target next latent.  ``targets`` is (B,): the true
+    action indices.  ``tau`` > 0 is the temperature; ``weight`` multiplies
+    the returned gradient (the returned loss stays unweighted).
+
+    For each sample b::
+
+        logits[b, a] = -||pred_next[b, a] - z_target[b]||^2 / tau
+        loss = mean_b CE(logits[b], targets[b])
+
+    Returns ``(loss, grad_pred_next, probs, accuracy)`` with
+    ``grad_pred_next`` float32 (B, A, D), already multiplied by ``weight``;
+    ``probs`` float64 (B, A) softmax over the candidate actions; and
+    ``accuracy`` the fraction of samples whose nearest predicted next latent
+    (smallest squared distance = largest logit) is the true action.
+    """
+    pred_next = np.asarray(pred_next)
+    z_target = np.asarray(z_target)
+    if pred_next.ndim != 3:
+        raise ValueError(
+            f"pred_next must be rank 3 (B,A,D), got shape {pred_next.shape}")
+    B, A, D = pred_next.shape
+    if z_target.shape != (B, D):
+        raise ValueError(
+            f"z_target must have shape {(B, D)}, got {z_target.shape}")
+    targets = np.asarray(targets, dtype=int).ravel()
+    if targets.shape[0] != B:
+        raise ValueError(f"expected {B} targets, got {targets.shape[0]}")
+    if B and (targets.min() < 0 or targets.max() >= A):
+        raise ValueError(f"targets must be in [0, {A})")
+    tau = float(tau)
+    if not np.isfinite(tau) or tau <= 0.0:
+        raise ValueError(f"tau must be positive and finite, got {tau!r}")
+    weight = float(weight)
+    p = pred_next.astype(np.float64)
+    zt = z_target.astype(np.float64)
+    diff = p - zt[:, None, :]
+    d2 = np.sum(diff * diff, axis=2)  # (B, A)
+    logits = -d2 / tau
+    if B == 0:
+        return (0.0, np.zeros_like(pred_next, dtype=np.float32),
+                np.zeros((0, A), dtype=np.float64), 0.0)
+    shifted = logits - logits.max(axis=1, keepdims=True)
+    log_norm = np.log(np.exp(shifted).sum(axis=1, keepdims=True))
+    log_probs = shifted - log_norm
+    rows = np.arange(B)
+    loss = float(-np.mean(log_probs[rows, targets]))
+    probs = np.exp(log_probs)
+    g_logits = probs.copy()
+    g_logits[rows, targets] -= 1.0
+    g_logits = g_logits / B
+    # d logits[b, a] / d pred_next[b, a] = -2 (pred_next - z_target) / tau
+    g_pred = g_logits[:, :, None] * (-2.0 * diff / tau) * weight
+    acc = float(np.mean(np.argmax(logits, axis=1) == targets))
+    return loss, g_pred.astype(np.float32), probs, acc
+
+
 def _pellet_weight_mask(pellet_xy, sigma=4.0, boost=6.0):
     """(B,2) pixel coords -> (B,1024) per-patch reconstruction weights that
     spotlight the pellet region so the encoder can't ignore it."""
@@ -86,7 +148,9 @@ class _Trainer:
                  reward_weight=2.0, dec_weight=0.25, variance_weight=1.0,
                  rollout_steps=0, rollout_weight=1.0,
                  action_aux=False, action_aux_weight=0.1,
-                 action_aux_site="h_pred", action_aux_stop_grad_z_t=False):
+                 action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
+                 pred_action_swap=False, action_swap_weight=0.1,
+                 action_swap_tau=1.0):
         self.model = model
         self.ema = ema
         self.reward_weight = float(reward_weight)
@@ -187,6 +251,30 @@ class _Trainer:
                       else 2 * model.latent_dim)
             self.action_head = Linear(
                 in_dim, model.n_actions, np.random.default_rng(0))
+        # Opt-in action-swap InfoNCE on the predictor output (default off).
+        # For the sampled single-step transition (ft, fa, fn), the online
+        # encoder latent z_t is fed with each of the 5 candidate actions to
+        # the residual predictor, giving 5 predicted next latents; the true
+        # next EMA encoder latent (stop-grad) is the positive and the other
+        # 4 actions are negatives in a 5-class InfoNCE with temperature
+        # action_swap_tau.  Gradients flow only through the predictor and
+        # the online encoder z_t: the EMA target encoder is never
+        # differentiated, and the objective is not applied in the rollout
+        # branch.  No new parameters or checkpoint keys; disabled by default
+        # so every existing path stays bitwise unchanged.
+        self.pred_action_swap = bool(pred_action_swap)
+        self.action_swap_weight = float(action_swap_weight)
+        self.action_swap_tau = float(action_swap_tau)
+        if self.action_swap_weight < 0.0:
+            raise ValueError("action_swap_weight must be non-negative")
+        if self.pred_action_swap and self.action_swap_weight <= 0.0:
+            raise ValueError(
+                "pred_action_swap=True requires action_swap_weight > 0")
+        if not np.isfinite(self.action_swap_tau) or self.action_swap_tau <= 0.0:
+            raise ValueError("action_swap_tau must be positive and finite")
+        if self.pred_action_swap and not self.pred_residual:
+            raise ValueError(
+                "pred_action_swap=True requires pred_residual=True")
         self.enc_tgt = MLP(model.arch["enc"], seed=999)
         self._sync_target(hard=True)
         params = []
@@ -243,6 +331,64 @@ class _Trainer:
             feats, targets, scale=scale)
         g_zt = None if stop_grad_z_t else g_feat[:, :D]
         return loss, g_zt, g_feat[:, D:], acc
+
+    def _action_swap_loss(self, z, targets, z_target, scale=1.0):
+        """Action-swap InfoNCE over the residual predictor's 5 action outputs.
+
+        ``z`` is the (B, D) online encoder latent at frame t (differentiable),
+        ``z_target`` the (B, D) stop-grad EMA target next latent, and
+        ``targets`` the (B,) true action indices.  Each candidate action
+        a = 0..n_actions-1 is fed with ``z`` to the residual predictor; the
+        resulting 5 predicted next latents form the InfoNCE candidates with
+        the true action as the positive.  Returns ``(loss, grad_z, accuracy)``
+        where ``grad_z`` is the (B, D) gradient w.r.t. the online latent
+        ``z`` (already multiplied by ``scale * action_swap_weight``) and
+        ``loss`` is unweighted.
+
+        Side effect: predictor parameter gradients are overwritten by the
+        candidate forward/backward passes and then merged with the gradients
+        present on entry (saved + accumulated, exactly like
+        ``_rollout_branch``), so the single-step and rollout gradients are
+        preserved.  The EMA target encoder is never differentiated.
+        """
+        if not self.pred_residual:
+            raise ValueError("pred_action_swap requires a residual predictor")
+        pred = self.model.nets["pred"]
+        z = np.asarray(z, dtype=np.float32)
+        zt = np.asarray(z_target, dtype=np.float32)
+        B, D = z.shape
+        nA = self.model.n_actions
+        # Preserve grads already written by the main single-step pass;
+        # Linear.backward overwrites layer grads, so accumulate and merge.
+        saved = [(l.gW.copy(), l.gb.copy()) for l in pred.layers]
+        acc = [(np.zeros_like(l.gW), np.zeros_like(l.gb))
+               for l in pred.layers]
+        preds = np.empty((B, nA, D), dtype=np.float32)
+        caches, xs = [], []
+        for a in range(nA):
+            pa = np.concatenate(
+                [z, one_hot(np.full(B, a, dtype=int), nA)], axis=1)
+            _, _, z_hat = pred.forward_residual(pa)
+            preds[:, a, :] = z_hat
+            caches.append([c.copy() for c in pred._cache])
+            xs.append([l.x.copy() for l in pred.layers])
+        loss, g_preds, _, acc_cls = _action_swap_infonce_loss_and_grad(
+            preds, zt, targets, tau=self.action_swap_tau,
+            weight=float(scale) * self.action_swap_weight)
+        g_z = np.zeros((B, D), dtype=np.float32)
+        for a in range(nA):
+            pred._cache = caches[a]
+            for l, x in zip(pred.layers, xs[a]):
+                l.x = x
+            g_pa = pred.backward_from_sites(g_preds[:, a, :], None)
+            g_z += g_pa[:, :D]
+            for (aW, ab), l in zip(acc, pred.layers):
+                aW += l.gW
+                ab += l.gb
+        for (aW, ab), (sW, sb), l in zip(acc, saved, pred.layers):
+            l.gW[:] = sW + aW
+            l.gb[:] = sb + ab
+        return loss, g_z, acc_cls
 
     def _sync_target(self, hard=False):
         for l, lt in zip(self.model.nets["enc"].layers, self.enc_tgt.layers):
@@ -444,6 +590,17 @@ class _Trainer:
                 g_pred_out, g_pred_hidden)
         else:
             g_pa = m.nets["pred"].backward(g_pred_out)
+        # Opt-in action-swap InfoNCE (v7): for the same single-step
+        # transition, feed z with all 5 candidate actions to the residual
+        # predictor and require the true action's predicted next latent to
+        # be closest to the stop-grad EMA target zt.  Gradients flow into
+        # the predictor parameters and the online encoder z only (merged
+        # with the single-step predictor grads; EMA target untouched; not
+        # applied in the rollout branch).
+        loss_action_swap, g_swap_z, action_swap_acc = 0.0, None, 0.0
+        if self.pred_action_swap:
+            loss_action_swap, g_swap_z, action_swap_acc = \
+                self._action_swap_loss(z, fa, zt, scale=1.0)
         # ---- multi-step rollout branch (opt-in): train the predictor on
         # its own unrolled futures so imagined rollouts stay goal-directed.
         # seq = (fa_seq (B,H), fn_seq (B,H,32,32)); starts from z above.
@@ -532,6 +689,9 @@ class _Trainer:
         if g_action_zt is not None:
             # encoder_transition action aux: z_t side, online encoder on ft.
             g_enc = g_enc + g_action_zt
+        if g_swap_z is not None:
+            # action-swap InfoNCE: online encoder on ft (z_t side only).
+            g_enc = g_enc + g_swap_z
         m.nets["enc"].backward_from_sites(g_enc, g_sadl_h)
         for l, (gw, gb) in zip(m.nets["enc"].layers, saved):
             l.gW += gw
@@ -562,6 +722,8 @@ class _Trainer:
         if self.action_head is not None:
             loss += self.action_aux_weight * (loss_action
                                               + loss_roll_action)
+        if self.pred_action_swap:
+            loss += self.action_swap_weight * loss_action_swap
         # Keep the original stats keys/order when SADL is off.
         stats = {"loss": loss, "pred": loss_pred, "rew": loss_rew,
                  "dec": loss_dec, "var": loss_var,
@@ -591,6 +753,9 @@ class _Trainer:
         if self.action_head is not None:
             stats["action_aux"] = loss_action + loss_roll_action
             stats["action_aux_acc"] = action_acc
+        if self.pred_action_swap:
+            stats["action_swap"] = loss_action_swap
+            stats["action_swap_acc"] = action_swap_acc
         return stats
 
 
@@ -697,7 +862,9 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                   variance_weight=1.0,
                   rollout_steps=0, rollout_weight=1.0, history=None,
                   action_aux=False, action_aux_weight=0.1,
-                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False):
+                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
+                  pred_action_swap=False, action_swap_weight=0.1,
+                  action_swap_tau=1.0):
     rng = np.random.default_rng(seed)
     trainer = _Trainer(model, lr=lr, sigreg_weight=sigreg_weight,
                        sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
@@ -716,7 +883,10 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                        action_aux=action_aux,
                        action_aux_weight=action_aux_weight,
                        action_aux_site=action_aux_site,
-                       action_aux_stop_grad_z_t=action_aux_stop_grad_z_t)
+                       action_aux_stop_grad_z_t=action_aux_stop_grad_z_t,
+                       pred_action_swap=pred_action_swap,
+                       action_swap_weight=action_swap_weight,
+                       action_swap_tau=action_swap_tau)
     t0 = time.time()
     for step in range(1, steps + 1):
         d = data_fn(rng)  # fresh data every step: no memorization possible
@@ -751,7 +921,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  lr=3e-4, reward_weight=2.0, dec_weight=0.25,
                  variance_weight=1.0, action_aux=False,
                  action_aux_weight=0.1, action_aux_site="h_pred",
-                 action_aux_stop_grad_z_t=False):
+                 action_aux_stop_grad_z_t=False, pred_action_swap=False,
+                 action_swap_weight=0.1, action_swap_tau=1.0):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -804,6 +975,17 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     parameters change, it is unused at evaluation/planning time, and
     action_aux=False leaves every existing training path bitwise unchanged.
 
+    pred_action_swap=True (opt-in, default False; requires
+    pred_residual=True) adds a 5-class action-swap InfoNCE on the residual
+    predictor output, weighted by ``action_swap_weight`` (default 0.1) with
+    temperature ``action_swap_tau`` (default 1.0).  On the sampled
+    single-step transition the online latent z_t is fed with each of the 5
+    candidate actions to the predictor; the true next EMA encoder latent
+    (stop-grad) is the positive and the other 4 actions are negatives.  Gradients
+    enter the predictor and the online encoder z_t only (not the EMA target
+    encoder and not the rollout branch).  No new parameters or checkpoint
+    keys; the default keeps every existing path bitwise unchanged.
+
     If ``history`` is a list, one diagnostics dictionary is appended per
     training step.
 
@@ -836,7 +1018,10 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                          history=history, action_aux=action_aux,
                          action_aux_weight=action_aux_weight,
                          action_aux_site=action_aux_site,
-                         action_aux_stop_grad_z_t=action_aux_stop_grad_z_t)
+                         action_aux_stop_grad_z_t=action_aux_stop_grad_z_t,
+                         pred_action_swap=pred_action_swap,
+                         action_swap_weight=action_swap_weight,
+                         action_swap_tau=action_swap_tau)
 
 
 def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
@@ -850,7 +1035,9 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   history=None, lr=3e-4, reward_weight=2.0,
                   dec_weight=0.25, variance_weight=1.0,
                   action_aux=False, action_aux_weight=0.1,
-                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False):
+                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
+                  pred_action_swap=False, action_swap_weight=0.1,
+                  action_swap_tau=1.0):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -870,6 +1057,13 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     detaches the z_t half so gradients enter only through z_{t+1}.  The head
     lives on the trainer (no model/checkpoint changes) and is unused at
     evaluation time.
+
+    ``pred_action_swap=True`` (default False; requires ``pred_residual=True``)
+    adds the opt-in action-swap InfoNCE described for :func:`train_on_env`
+    (weight ``action_swap_weight`` default 0.1, temperature
+    ``action_swap_tau`` default 1.0): gradient enters the predictor and the
+    online encoder z_t only, never the EMA target encoder or the rollout
+    branch, and adds no parameters or checkpoint keys.
     """
     frames = np.asarray(frames, dtype=np.float32)
     actions = np.asarray(actions, dtype=int)
@@ -904,4 +1098,7 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                          history=history, action_aux=action_aux,
                          action_aux_weight=action_aux_weight,
                          action_aux_site=action_aux_site,
-                         action_aux_stop_grad_z_t=action_aux_stop_grad_z_t)
+                         action_aux_stop_grad_z_t=action_aux_stop_grad_z_t,
+                         pred_action_swap=pred_action_swap,
+                         action_swap_weight=action_swap_weight,
+                         action_swap_tau=action_swap_tau)

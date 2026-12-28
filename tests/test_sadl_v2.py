@@ -26,7 +26,8 @@ from tiny_jepa.nn import MLP, ResidualMLP
 from tiny_jepa.planning_latent import imagine_batch as planner_imagine_batch
 from tiny_jepa.sigreg import NormalizedSIGReg, SIGReg
 from tiny_jepa.train import (
-    _Trainer, _cross_entropy_loss_and_grad, train_on_data)
+    _Trainer, _action_swap_infonce_loss_and_grad,
+    _cross_entropy_loss_and_grad, train_on_data)
 
 
 def _random_data(n_ep=10, ep_len=6, seed=0):
@@ -1251,3 +1252,493 @@ def test_action_aux_stop_grad_z_t_golden_and_off_paths_unchanged():
     assert h_off == (
         "3f7baa0fcee5ba4795660b1c1552c28ce19def3ff0b404fe5e1de6f452f36f81")
 
+
+
+# ---------------------------------------------------------------------------
+# pred_action_swap: opt-in action-swap InfoNCE on the residual predictor (v7)
+# ---------------------------------------------------------------------------
+
+def test_action_swap_infonce_loss_and_grad_matches_finite_differences():
+    rng = np.random.default_rng(31)
+    B, A, D = 4, 5, 3
+    pred = rng.normal(size=(B, A, D))
+    z_target = rng.normal(size=(B, D))
+    targets = np.array([0, 2, 4, 1])
+    tau, weight = 0.7, 0.4
+    loss, grad, probs, acc = _action_swap_infonce_loss_and_grad(
+        pred, z_target, targets, tau=tau, weight=weight)
+    assert np.isfinite(loss) and loss > 0.0
+    assert grad.shape == pred.shape and grad.dtype == np.float32
+    assert probs.shape == (B, A)
+    np.testing.assert_allclose(probs.sum(axis=1), 1.0, rtol=1e-12, atol=1e-12)
+    d2 = np.sum((pred - z_target[:, None, :]) ** 2, axis=2)
+    assert acc == float(np.mean(np.argmin(d2, axis=1) == targets))
+    assert 0.0 <= acc <= 1.0
+
+    # Finite differences of weight * loss w.r.t. pred_next (float64 values).
+    eps = 1e-6
+    for idx in [(0, 0, 0), (1, 3, 2), (2, 4, 1), (3, 2, 0)]:
+        pp = pred.copy()
+        pp[idx] += eps
+        lp = weight * _action_swap_infonce_loss_and_grad(
+            pp, z_target, targets, tau=tau, weight=weight)[0]
+        pm = pred.copy()
+        pm[idx] -= eps
+        lm = weight * _action_swap_infonce_loss_and_grad(
+            pm, z_target, targets, tau=tau, weight=weight)[0]
+        num = (lp - lm) / (2 * eps)
+        assert abs(float(grad[idx]) - num) <= 1e-4 * abs(num) + 1e-7
+
+    # Weight scaling: loss is unweighted, gradient scales linearly (0 -> 0).
+    loss_w, grad_w, _, _ = _action_swap_infonce_loss_and_grad(
+        pred, z_target, targets, tau=tau, weight=2.0 * weight)
+    assert loss_w == pytest.approx(loss, rel=1e-12, abs=1e-12)
+    np.testing.assert_allclose(
+        grad_w.astype(np.float64), 2.0 * grad.astype(np.float64),
+        rtol=1e-6, atol=1e-7)
+    loss_0, grad_0, _, _ = _action_swap_infonce_loss_and_grad(
+        pred, z_target, targets, tau=tau, weight=0.0)
+    assert loss_0 == loss and not np.any(grad_0)
+
+    # Equal distances across all 5 actions -> log(5) for any temperature.
+    pred_eq = np.repeat(z_target[:, None, :], A, axis=1)
+    for t in (0.1, 1.0, 10.0):
+        l_eq = _action_swap_infonce_loss_and_grad(
+            pred_eq, z_target, targets, tau=t)[0]
+        assert l_eq == pytest.approx(np.log(A), rel=1e-12, abs=1e-12)
+
+    # Temperature: when the true action is the exact target, a sharper
+    # (smaller) tau gives a lower loss than a flatter one.
+    pred_good = pred.copy()
+    pred_good[np.arange(B), targets] = z_target
+    l_sharp = _action_swap_infonce_loss_and_grad(
+        pred_good, z_target, targets, tau=0.2)[0]
+    l_flat = _action_swap_infonce_loss_and_grad(
+        pred_good, z_target, targets, tau=2.0)[0]
+    assert l_sharp < l_flat
+
+    # Temperature derivative: lag = -d2/tau, dL/dtau = sum(g_logits*d2)/tau^2.
+    eps_tau = 1e-6
+    lp = _action_swap_infonce_loss_and_grad(
+        pred, z_target, targets, tau=tau + eps_tau)[0]
+    lm = _action_swap_infonce_loss_and_grad(
+        pred, z_target, targets, tau=tau - eps_tau)[0]
+    num_tau = (lp - lm) / (2 * eps_tau)
+    g_logits = probs.copy()
+    g_logits[np.arange(B), targets] -= 1.0
+    g_logits /= B
+    ana_tau = float(np.sum(g_logits * d2) / (tau ** 2))
+    assert abs(num_tau - ana_tau) <= 1e-5 * abs(ana_tau) + 1e-9
+
+    # Input and temperature validation.
+    for bad_tau in (0.0, -1.0, np.nan, np.inf):
+        with pytest.raises(ValueError):
+            _action_swap_infonce_loss_and_grad(
+                pred, z_target, targets, tau=bad_tau)
+    with pytest.raises(ValueError):
+        _action_swap_infonce_loss_and_grad(pred[0], z_target, targets)
+    with pytest.raises(ValueError):
+        _action_swap_infonce_loss_and_grad(pred, z_target[:2], targets)
+    with pytest.raises(ValueError):
+        _action_swap_infonce_loss_and_grad(
+            pred, z_target, np.array([0, 1, 5, 2]))
+
+
+def test_pred_action_swap_validation_and_defaults():
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3, pred_residual=True)
+    tr = _Trainer(model)
+    assert tr.pred_action_swap is False
+    assert tr.action_swap_weight == 0.1
+    assert tr.action_swap_tau == 1.0
+    # Disabled: weight/tau are validated but otherwise inert.
+    tr_off = _Trainer(model, pred_action_swap=False,
+                      action_swap_weight=0.0, action_swap_tau=0.5)
+    assert tr_off.pred_action_swap is False
+    tr_on = _Trainer(model, pred_action_swap=True,
+                     action_swap_weight=0.2, action_swap_tau=0.5)
+    assert tr_on.pred_action_swap is True
+    assert tr_on.action_swap_weight == 0.2
+    assert tr_on.action_swap_tau == 0.5
+    # Requires the residual predictor.
+    non_resid = TinyJEPA(latent_dim=6, n_actions=5, seed=3,
+                         pred_residual=False)
+    with pytest.raises(ValueError):
+        _Trainer(non_resid, pred_action_swap=True)
+    # Weight validation: non-negative always, strictly positive when enabled.
+    with pytest.raises(ValueError):
+        _Trainer(model, action_swap_weight=-0.1)
+    with pytest.raises(ValueError):
+        _Trainer(model, pred_action_swap=True, action_swap_weight=0.0)
+    # Temperature validation: positive and finite whether on or off.
+    for bad_tau in (0.0, -0.5, np.nan, np.inf):
+        with pytest.raises(ValueError):
+            _Trainer(model, action_swap_tau=bad_tau)
+        with pytest.raises(ValueError):
+            _Trainer(model, pred_action_swap=True, action_swap_tau=bad_tau)
+    # The option is trainer-owned: no model parameters or checkpoint keys.
+    ref = TinyJEPA(latent_dim=6, n_actions=5, seed=3, pred_residual=True)
+    for name in model.nets:
+        assert (sorted(model.nets[name].parameters())
+                == sorted(ref.nets[name].parameters()))
+
+
+def test_pred_action_swap_loss_grads_match_finite_differences():
+    model = TinyJEPA(latent_dim=4, n_actions=5, seed=2, pred_residual=True)
+    trainer = _Trainer(model, pred_action_swap=True,
+                       action_swap_weight=0.3, action_swap_tau=0.8)
+    pred = model.nets["pred"]
+    rng = np.random.default_rng(17)
+    B, D = 4, 4
+    z = rng.normal(size=(B, D)).astype(np.float32)
+    zt = rng.normal(size=(B, D)).astype(np.float32)
+    targets = rng.integers(0, 5, size=B)
+    # Nonzero grads already present on entry must be preserved (merge).
+    sentinels = []
+    for l in pred.layers:
+        l.gW[:] = rng.normal(size=l.gW.shape).astype(np.float32) * 0.01
+        l.gb[:] = rng.normal(size=l.gb.shape).astype(np.float32) * 0.01
+        sentinels.append((l.gW.copy(), l.gb.copy()))
+    loss, g_z, acc = trainer._action_swap_loss(z, targets, zt, scale=1.0)
+    assert np.isfinite(loss) and loss > 0.0 and 0.0 <= acc <= 1.0
+    assert np.linalg.norm(g_z) > 0.0
+    W_swap = [l.gW - s[0] for l, s in zip(pred.layers, sentinels)]
+    b_swap = [l.gb - s[1] for l, s in zip(pred.layers, sentinels)]
+    assert any(np.abs(w).max() > 0.0 for w in W_swap)
+    assert any(np.abs(b).max() > 0.0 for b in b_swap)
+    w = trainer.action_swap_weight
+    tau = trainer.action_swap_tau
+
+    def swap_objective(z_in):
+        preds = np.empty((B, 5, D), dtype=np.float32)
+        for a in range(5):
+            pa = np.concatenate(
+                [z_in, one_hot(np.full(B, a), 5)], axis=1)
+            preds[:, a, :] = pred.forward_residual(pa)[2]
+        return w * _action_swap_infonce_loss_and_grad(
+            preds, zt, targets, tau=tau, weight=1.0)[0]
+
+    eps = 1e-3
+    # Gradient w.r.t. the online latent z side.
+    for bi, di in ((0, 0), (1, 2), (2, 3)):
+        zp = z.copy()
+        zp[bi, di] += eps
+        lp = swap_objective(zp)
+        zm = z.copy()
+        zm[bi, di] -= eps
+        lm = swap_objective(zm)
+        num = (lp - lm) / (2 * eps)
+        assert abs(float(g_z[bi, di]) - num) <= 3e-2 * abs(num) + 3e-3
+    # Predictor W grads: all 5 candidate-action passes accumulate.
+    for li, i, j in ((0, 0, 0), (0, 2, 5), (1, 0, 0), (1, 2, 3)):
+        W = pred.layers[li].W
+        orig = W[i, j]
+        W[i, j] = orig + eps
+        lp = swap_objective(z)
+        W[i, j] = orig - eps
+        lm = swap_objective(z)
+        W[i, j] = orig
+        num = (lp - lm) / (2 * eps)
+        assert abs(float(W_swap[li][i, j]) - num) <= 3e-2 * abs(num) + 3e-3
+    for li, j in ((0, 0), (0, 5), (1, 0), (1, 3)):
+        b = pred.layers[li].b
+        orig = b[j]
+        b[j] = orig + eps
+        lp = swap_objective(z)
+        b[j] = orig - eps
+        lm = swap_objective(z)
+        b[j] = orig
+        num = (lp - lm) / (2 * eps)
+        assert abs(float(b_swap[li][j]) - num) <= 3e-2 * abs(num) + 3e-3
+
+
+def test_pred_action_swap_full_step_grads_match_finite_differences(
+        monkeypatch):
+    kw_on = dict(
+        pred_action_swap=True, action_swap_weight=0.25, action_swap_tau=0.8,
+        sigreg_weight=0.03, sadl_weight=0.01,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", rollout_steps=2, rollout_weight=0.5)
+    kw_off = dict(kw_on)
+    kw_off["pred_action_swap"] = False
+    model_on = _small_encoder_model()
+    model_off = _small_encoder_model()
+    tr_on = _Trainer(model_on, **kw_on)
+    tr_off = _Trainer(model_off, **kw_off)
+
+    class _NoopOpt:
+        def __init__(self, params):
+            self.params = params
+
+        def step(self):
+            pass
+
+    for tr in (tr_on, tr_off):
+        tr.ema = 1.0
+        tr.opt = _NoopOpt(tr.opt.params)
+    monkeypatch.setattr("tiny_jepa.train._clip_global_norm",
+                        lambda grads, max_norm: None)
+    rng = np.random.default_rng(21)
+    B = 4
+    ft = rng.random((B, 32, 32), dtype=np.float32)
+    fn = rng.random((B, 32, 32), dtype=np.float32)
+    fa = rng.integers(0, 5, size=B)
+    seq = (rng.integers(0, 5, size=(B, 2)),
+           rng.random((B, 2, 32, 32), dtype=np.float32))
+    shaped = rng.random(B).astype(np.float32)
+    rft = rng.random((B, 32, 32), dtype=np.float32)
+    rfa = rng.integers(0, 5, size=B)
+    rshaped = rng.random(B).astype(np.float32)
+    pxy = np.zeros((B, 2), np.float32)
+    axy = np.zeros((B, 2), np.float32)
+
+    def zero_grads(m):
+        for name in ("enc", "pred"):
+            for l in m.nets[name].layers:
+                l.gW[:] = 0.0
+                l.gb[:] = 0.0
+
+    def step_stats(tr, m):
+        zero_grads(m)
+        return tr.step(ft, fa, fn, shaped, rft, rfa, rshaped, pxy, axy,
+                       seq=seq)
+
+    st_on = step_stats(tr_on, model_on)
+    st_off = step_stats(tr_off, model_off)
+    assert np.isfinite(st_on["loss"]) and st_on["action_swap"] > 0.0
+    assert 0.0 <= st_on["action_swap_acc"] <= 1.0
+    assert "action_swap" in st_on and "action_swap_acc" in st_on
+    assert "action_swap" not in st_off and "action_swap_acc" not in st_off
+    # The assembled scalar loss adds weight * action_swap on top of the
+    # unchanged base objective.
+    assert st_on["loss"] - st_off["loss"] == pytest.approx(
+        tr_on.action_swap_weight * st_on["action_swap"], rel=1e-5, abs=1e-5)
+
+    # Stop-grad: the EMA target encoder is never differentiated.
+    for l in tr_on.enc_tgt.layers:
+        assert not np.any(l.gW) and not np.any(l.gb)
+
+    # Action-swap-only gradients = difference between the enabled and
+    # disabled full steps (identical weights, inputs and frozen EMA target).
+    dW = {}
+    db = {}
+    for name in ("enc", "pred"):
+        la = model_on.nets[name].layers
+        lb = model_off.nets[name].layers
+        dW[name] = [x.gW - y.gW for x, y in zip(la, lb)]
+        db[name] = [x.gb - y.gb for x, y in zip(la, lb)]
+    assert any(np.abs(w).max() > 0.0 for w in dW["enc"])
+    assert any(np.abs(w).max() > 0.0 for w in dW["pred"])
+    assert any(np.abs(w).max() > 0.0 for w in db["enc"])
+    assert any(np.abs(w).max() > 0.0 for w in db["pred"])
+
+    def delta_loss():
+        return (step_stats(tr_on, model_on)["loss"]
+                - step_stats(tr_off, model_off)["loss"])
+
+    eps = 1e-3
+    # Online encoder weights (z_t path of the swap objective).
+    la_on = model_on.nets["enc"].layers
+    la_off = model_off.nets["enc"].layers
+    for li, i, j in ((0, 0, 0), (0, 2, 5), (1, 0, 0), (1, 2, 3)):
+        Wo, Wf = la_on[li].W, la_off[li].W
+        orig = Wo[i, j]
+        assert Wf[i, j] == orig
+        Wo[i, j] = orig + eps
+        Wf[i, j] = orig + eps
+        lp = delta_loss()
+        Wo[i, j] = orig - eps
+        Wf[i, j] = orig - eps
+        lm = delta_loss()
+        Wo[i, j] = orig
+        Wf[i, j] = orig
+        num = (lp - lm) / (2 * eps)
+        ana = float(dW["enc"][li][i, j])
+        assert abs(ana - num) <= 5e-2 * abs(num) + 3e-3
+    for li, j in ((0, 0), (0, 5), (1, 0), (1, 3)):
+        bo, bf = la_on[li].b, la_off[li].b
+        orig = bo[j]
+        bo[j] = orig + eps
+        bf[j] = orig + eps
+        lp = delta_loss()
+        bo[j] = orig - eps
+        bf[j] = orig - eps
+        lm = delta_loss()
+        bo[j] = orig
+        bf[j] = orig
+        num = (lp - lm) / (2 * eps)
+        ana = float(db["enc"][li][j])
+        assert abs(ana - num) <= 5e-2 * abs(num) + 3e-3
+    # Predictor weights (all 5 candidate-action forwards).
+    la_on = model_on.nets["pred"].layers
+    la_off = model_off.nets["pred"].layers
+    for li, i, j in ((0, 0, 0), (0, 2, 5), (1, 0, 0), (1, 2, 3)):
+        Wo, Wf = la_on[li].W, la_off[li].W
+        orig = Wo[i, j]
+        assert Wf[i, j] == orig
+        Wo[i, j] = orig + eps
+        Wf[i, j] = orig + eps
+        lp = delta_loss()
+        Wo[i, j] = orig - eps
+        Wf[i, j] = orig - eps
+        lm = delta_loss()
+        Wo[i, j] = orig
+        Wf[i, j] = orig
+        num = (lp - lm) / (2 * eps)
+        ana = float(dW["pred"][li][i, j])
+        assert abs(ana - num) <= 5e-2 * abs(num) + 3e-3
+    for li, j in ((0, 0), (0, 5), (1, 0), (1, 3)):
+        bo, bf = la_on[li].b, la_off[li].b
+        orig = bo[j]
+        bo[j] = orig + eps
+        bf[j] = orig + eps
+        lp = delta_loss()
+        bo[j] = orig - eps
+        bf[j] = orig - eps
+        lm = delta_loss()
+        bo[j] = orig
+        bf[j] = orig
+        num = (lp - lm) / (2 * eps)
+        ana = float(db["pred"][li][j])
+        assert abs(ana - num) <= 5e-2 * abs(num) + 3e-3
+
+
+def test_pred_action_swap_not_applied_in_rollout_branch():
+    m_on = _small_encoder_model()
+    m_off = _small_encoder_model()
+    tr_on = _Trainer(m_on, pred_action_swap=True, action_swap_weight=0.2,
+                     rollout_steps=2, rollout_weight=0.5)
+    tr_off = _Trainer(m_off, pred_action_swap=False, rollout_steps=2,
+                      rollout_weight=0.5)
+    rng = np.random.default_rng(7)
+    z0 = rng.normal(size=(4, m_on.latent_dim)).astype(np.float32)
+    fa_seq = rng.integers(0, 5, size=(4, 2))
+    fn_seq = rng.random((4, 2, 32, 32), dtype=np.float32)
+    for m in (m_on, m_off):
+        for l in m.nets["pred"].layers:
+            l.gW[:] = 0.0
+            l.gb[:] = 0.0
+    out_on = tr_on._rollout_branch(z0, fa_seq, fn_seq)
+    out_off = tr_off._rollout_branch(z0, fa_seq, fn_seq)
+    assert out_on[0] == out_off[0]
+    np.testing.assert_array_equal(out_on[1], out_off[1])
+    for a, b in zip(out_on[2:], out_off[2:]):
+        assert a == b
+    for l, lf in zip(m_on.nets["pred"].layers, m_off.nets["pred"].layers):
+        np.testing.assert_array_equal(l.gW, lf.gW)
+        np.testing.assert_array_equal(l.gb, lf.gb)
+    # The swap objective is applied in step() even without rollout steps.
+    m_single = _small_encoder_model()
+    tr_single = _Trainer(m_single, pred_action_swap=True,
+                         action_swap_weight=0.2)
+    rng2 = np.random.default_rng(9)
+    B = 4
+    ft = rng2.random((B, 32, 32), dtype=np.float32)
+    fn = rng2.random((B, 32, 32), dtype=np.float32)
+    fa = rng2.integers(0, 5, size=B)
+    st = tr_single.step(
+        ft, fa, fn, np.zeros(B, np.float32),
+        ft, fa, np.zeros(B, np.float32),
+        np.zeros((B, 2), np.float32), np.zeros((B, 2), np.float32))
+    assert st["action_swap"] > 0.0 and 0.0 <= st["action_swap_acc"] <= 1.0
+
+
+def test_pred_action_swap_train_on_data_smoke_and_model_unchanged():
+    frames, actions, shaped, px, ax = _random_data()
+    hist = []
+    kw = dict(steps=4, batch=16, seed=0, log_every=0, pred_residual=True,
+              rollout_steps=2, pellet_xy=px, agent_xy=ax)
+    m_base = train_on_data(frames, actions, shaped, **kw)
+    m_swap = train_on_data(
+        frames, actions, shaped, pred_action_swap=True,
+        action_swap_weight=0.1, action_swap_tau=1.0, history=hist, **kw)
+    assert len(hist) == 4
+    for key in ("action_swap", "action_swap_acc", "roll", "loss"):
+        assert key in hist[-1] and np.isfinite(hist[-1][key])
+    assert 0.0 <= hist[-1]["action_swap_acc"] <= 1.0
+    assert list(hist[-1].keys())[-2:] == ["action_swap", "action_swap_acc"]
+    # No new parameters, nets, or checkpoint keys.
+    assert _param_count(m_swap) == _param_count(m_base)
+    assert set(m_swap.nets) == set(m_base.nets)
+    for name in m_swap.nets:
+        assert (sorted(m_swap.nets[name].parameters())
+                == sorted(m_base.nets[name].parameters()))
+    with tempfile.TemporaryDirectory() as tmp:
+        p0 = os.path.join(tmp, "base.npz")
+        p1 = os.path.join(tmp, "swap.npz")
+        m_base.save(p0)
+        m_swap.save(p1)
+        with np.load(p0, allow_pickle=True) as a, \
+                np.load(p1, allow_pickle=True) as b:
+            assert sorted(a.files) == sorted(b.files)
+    # Both the online encoder and the predictor weights move differently.
+    enc_changed = any(
+        not np.array_equal(a, b)
+        for la, lb in zip(m_base.nets["enc"].layers,
+                          m_swap.nets["enc"].layers)
+        for a, b in ((la.W, lb.W), (la.b, lb.b)))
+    pred_changed = any(
+        not np.array_equal(a, b)
+        for la, lb in zip(m_base.nets["pred"].layers,
+                          m_swap.nets["pred"].layers)
+        for a, b in ((la.W, lb.W), (la.b, lb.b)))
+    assert enc_changed and pred_changed
+    # Arm C configuration: action swap + SADL@residual runs cleanly.
+    hist_c = []
+    m_c = train_on_data(
+        frames, actions, shaped, pred_action_swap=True,
+        action_swap_weight=0.1, action_swap_tau=1.0,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", history=hist_c, **kw)
+    assert len(hist_c) == 4
+    assert all(np.isfinite(v) for h in hist_c for v in h.values())
+    assert "action_swap" in hist_c[-1] and "pred_sadl" in hist_c[-1]
+    assert _param_count(m_c) == _param_count(m_base)
+
+
+def test_pred_action_swap_golden_and_off_paths_unchanged():
+    rng = np.random.default_rng(123)
+    frames = rng.random((10, 7, 32, 32), dtype=np.float32)
+    actions = rng.integers(0, 5, size=(10, 6))
+    shaped = np.zeros((10, 6), dtype=np.float32)
+    shaped[:, 0] = 1.0
+    zeros = np.zeros((10, 7, 2), dtype=np.float32)
+    common = dict(pellet_xy=zeros, agent_xy=zeros, steps=6, batch=16,
+                  seed=0, log_every=0)
+    # Golden hashes captured at HEAD 110e59f (v6), before pred_action_swap
+    # existed: flag off (also with non-default weight/tau) is bitwise
+    # identical on the rollout and v6 encoder_transition paths.
+    h_roll = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        **common))
+    assert h_roll == (
+        "3f7baa0fcee5ba4795660b1c1552c28ce19def3ff0b404fe5e1de6f452f36f81")
+    h_off = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_action_swap=False, action_swap_weight=0.3, action_swap_tau=0.5,
+        **common))
+    assert h_off == h_roll
+    h_roll_sadl = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", **common))
+    assert h_roll_sadl == (
+        "31f8057392ab240c627e3ad35a7df012f518175bfc2b73bc4811ba8be96aff66")
+    h_v6 = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition", pred_action_swap=False,
+        **common))
+    assert h_v6 == (
+        "bef0b9a0d177c22174ba4ec85bcd733c55b97f56491d2814e7fe5f80f2b2df8b")
+    # Enabled: the opt-in objective changes the trained parameters.
+    h_swap = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_action_swap=True, action_swap_weight=0.1, action_swap_tau=1.0,
+        **common))
+    assert h_swap != h_roll
+    h_swap_sadl = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_action_swap=True, action_swap_weight=0.1, action_swap_tau=1.0,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", **common))
+    assert h_swap_sadl != h_roll_sadl

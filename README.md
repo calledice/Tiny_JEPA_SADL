@@ -358,6 +358,28 @@ No formal seeds 0–9 were run for v6; the v6 report gives the v1–v6 failure
 mechanism judgment and the next-direction minimal proposal (action-swap
 counterfactual predictor loss).
 
+### v7 action-swap counterfactual predictor loss (`pred_action_swap`)
+
+`train_on_data(..., pred_action_swap=True, action_swap_weight=0.1,
+action_swap_tau=1.0)` (or `train_on_env`) adds an opt-in 5-class InfoNCE loss
+on the residual predictor, applied once per step to the sampled single-step
+transition `(ft, fa, fn)`. From the online latent `z_t = enc(ft)`, all 5
+candidate actions are fed through the residual predictor
+`pred(z_t, one_hot(a))`, giving 5 predicted next latents; the positive is the
+true next EMA target-encoder latent `z*_next = enc_tgt(fn)` (stop-grad), and
+the 4 other candidate actions are negatives. Logits are
+`-||pred(z_t, a) - z*_next||^2 / tau` (squared error summed over latent
+dimensions), the loss is the batch-mean cross-entropy, weighted by
+`action_swap_weight`. Gradients flow through the predictor (all layers, all 5
+candidate forwards) and the online encoder `z_t` only; the EMA target encoder
+is never differentiated, and the loss is not applied to the unrolled rollout
+branch. It requires `pred_residual=True`, adds no model parameters or
+checkpoint keys, and is unused at evaluation/planning time. Default
+`pred_action_swap=False` keeps every existing path bitwise unchanged (golden
+parameter hashes in `tests/test_sadl_v2.py`; analytic gradients checked
+against finite differences for the loss, the sampled transition, and the full
+step).
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
