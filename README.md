@@ -380,6 +380,25 @@ parameter hashes in `tests/test_sadl_v2.py`; analytic gradients checked
 against finite differences for the loss, the sampled transition, and the full
 step).
 
+Pre-declared 3-seed screening (`experiments/sadl_trial_v7/`, seeds 115–117)
+compared `rollout`, `rollout_action_swap`, and
+`rollout_action_swap_sadl_residual`, with the G_swap absolute threshold
+`GAP_ABS = 0.02` calibrated on v6 held-out data only (v6 seeds 112–114
+retrained, reproduced with loss diff 0.0). Result: **`NO_GO`** —
+`pred_action_swap` raises `predictor_action_swap_mse_gap ↑` on 3/3 seeds
+(0.0072 → 0.0109, +50.9% relative; normalized gap 3.12% → 4.95%) and ends
+training at 47%–49% 5-class accuracy, but the gap mean misses `GAP_ABS = 0.02`
+(54.5% of the bar) and `action_explained_latent_variance_fraction ↑` only
+moves 0.52% → 0.62% (2/3 seeds), so G_swap fails; B also worsens
+`pred_norm_mse ↓` 3/3 seeds vs `rollout` (0.9869 → 1.0274, G2-b fails), and
+SADL@residual on top improves `pred_norm_mse ↓` 3/3 seeds but only by
++0.0124 < 0.02 while `pellets/episode ↑` drops 0.5833 → 0.3194 (C mean 0.3194
+< 0.75, G1-P/Q fail); C vs `rollout` also worsens `pred_norm_mse ↓`
+(Δ −0.0281 beyond −0.02) and `pellets/episode ↑` (Δ −0.1944), so G2-a fails.
+Per the pre-declared branch, SADL integration
+iterations stop here and the next step is diagnosing the planning/value-head
+and prediction bottlenecks. No formal seeds 0–9 were run for v7.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
