@@ -284,9 +284,10 @@ re-testing SADL. No formal seeds 0–9 were run for v3.
 
 `train_on_data(..., action_aux=True, action_aux_weight=0.1)` adds an opt-in
 linear 5-class action head on the predictor's final hidden activation
-`H_pred` (the same site SADL's supply term writes to), trained with
-cross-entropy on both the single-step predictor branch and every unrolled
-rollout step (`action_aux_weight` default `0.1`, `action_aux=False` default).
+`H_pred` (the same site SADL's supply term writes to; the default
+`action_aux_site="h_pred"`), trained with cross-entropy on both the
+single-step predictor branch and every unrolled rollout step
+(`action_aux_weight` default `0.1`, `action_aux=False` default).
 The head lives on the trainer, not on the model: no model parameters or
 checkpoint keys change, it is never used at evaluation/planning time, and
 `action_aux=False` keeps the default, residual+SADL, rollout and
@@ -305,6 +306,23 @@ directionally on `pred_norm_mse ↓` (1.1042 → 1.0734, 2/3 seeds) and
 `pellets/episode ↑` (0.2361 → 0.3889, 2/3 seeds) but stays below the 0.75
 floor and fails the pre-declared 3/3 route and non-inferiority gates. No
 formal seeds 0–9 were run for v4.
+
+### v5 inverse-dynamics action_aux site (`encoder_transition`)
+
+`train_on_data(..., action_aux=True, action_aux_site="encoder_transition")`
+(or `train_on_env`) selects a second opt-in site for the same trainer-owned
+linear action head: an inverse-dynamics head `Linear([z_t, z_{t+1}] → a_t)`
+(64 → 5 at the default `latent_dim=32`, initialized with seed 0) trained
+with cross-entropy on the sampled single-step transition `(ft, fa, fn)`.
+`z_t` and `z_{t+1}` come from the online encoder; gradients enter **both**
+sides through that encoder (no stop-grad on either side), while the EMA
+target encoder is still used only for the JEPA MSE target. It is applied
+once per step and is not applied to unrolled rollout `H_pred` steps.
+`action_aux_site` defaults to `"h_pred"`; `action_aux=False` keeps all
+existing paths bitwise identical and the `"h_pred"` path is bitwise
+unchanged from v4 (golden parameter hashes in `tests/test_sadl_v2.py`).
+The head adds no model parameters or checkpoint keys and is unused at
+evaluation/planning time.
 
 ## Honest limits
 

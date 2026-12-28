@@ -673,3 +673,352 @@ def test_action_aux_train_on_data_smoke_and_model_unchanged():
                        action_aux=True, action_aux_weight=0.1, history=hist2)
     assert all(np.isfinite(v) for h in hist2 for v in h.values())
     assert "action_aux" in hist2[-1] and "pred_sadl" not in hist2[-1]
+
+
+# ---------------------------------------------------------------------------
+# action_aux site "encoder_transition" (inverse dynamics on [z_t, z_{t+1}])
+# ---------------------------------------------------------------------------
+
+def test_action_aux_site_validation_and_head_shapes():
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3)
+    off = _Trainer(model)
+    assert off.action_aux_site == "h_pred"
+    assert off.action_head is None
+    assert not off.action_aux_h_pred and not off.action_aux_encoder
+    off_e = _Trainer(model, action_aux=False,
+                     action_aux_site="encoder_transition")
+    assert off_e.action_head is None
+    assert not off_e.action_aux_h_pred and not off_e.action_aux_encoder
+    tr = _Trainer(model, action_aux=True, action_aux_weight=0.2,
+                  action_aux_site="encoder_transition")
+    assert tr.action_aux_encoder and not tr.action_aux_h_pred
+    assert tr.action_head.W.shape == (2 * model.latent_dim, model.n_actions)
+    assert tr.action_head.b.shape == (model.n_actions,)
+    # The default site keeps the H_pred-shaped head.
+    tr_h = _Trainer(model, action_aux=True, action_aux_weight=0.2)
+    assert tr_h.action_aux_h_pred and not tr_h.action_aux_encoder
+    assert tr_h.action_head.W.shape == (model.arch["pred"][-2],
+                                        model.n_actions)
+    with pytest.raises(ValueError):
+        _Trainer(model, action_aux_site="encoder_transition_v2")
+    with pytest.raises(ValueError):
+        _Trainer(model, action_aux=True, action_aux_site="bogus")
+    with pytest.raises(ValueError):
+        tr._action_aux_transition_loss(
+            np.zeros((2, 6), np.float32), np.zeros((3, 6), np.float32),
+            np.zeros(2, dtype=int))
+
+
+def test_action_aux_transition_loss_gradient_matches_finite_differences():
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3)
+    trainer = _Trainer(model, action_aux=True, action_aux_weight=0.3,
+                       action_aux_site="encoder_transition")
+    head = trainer.action_head
+    rng = np.random.default_rng(5)
+    z_t = rng.normal(size=(4, 6)).astype(np.float32)
+    z_n = rng.normal(size=(4, 6)).astype(np.float32)
+    targets = rng.integers(0, 5, size=4)
+    scale = 0.5
+    loss, g_zt, g_zn, acc = trainer._action_aux_transition_loss(
+        z_t, z_n, targets, scale=scale)
+    assert np.isfinite(loss) and 0.0 <= acc <= 1.0
+    saved_W, saved_b = head.gW.copy(), head.gb.copy()
+    # Equivalent to a single head call on the concatenated features.
+    feats = np.concatenate([z_t, z_n], axis=1)
+    ref_loss, ref_g, _ = trainer._action_aux_loss(feats, targets, scale=scale)
+    assert loss == pytest.approx(ref_loss, rel=1e-6, abs=1e-7)
+    np.testing.assert_allclose(np.concatenate([g_zt, g_zn], axis=1), ref_g,
+                               rtol=1e-6, atol=1e-7)
+    np.testing.assert_allclose(head.gW, saved_W, rtol=1e-6, atol=1e-7)
+    np.testing.assert_allclose(head.gb, saved_b, rtol=1e-6, atol=1e-7)
+    assert np.all(np.isfinite(g_zt)) and np.all(np.isfinite(g_zn))
+    w = trainer.action_aux_weight * scale
+
+    def ce_loss():
+        cur = np.concatenate([z_t, z_n], axis=1)
+        return _cross_entropy_loss_and_grad(head.forward(cur), targets)[0]
+
+    eps = 1e-3
+    for arr, grad in ((z_t, g_zt), (z_n, g_zn)):
+        num = np.zeros_like(arr, dtype=np.float64)
+        for i in range(arr.shape[0]):
+            for j in range(arr.shape[1]):
+                orig = arr[i, j]
+                arr[i, j] = orig + eps
+                lp = ce_loss()
+                arr[i, j] = orig - eps
+                lm = ce_loss()
+                arr[i, j] = orig
+                num[i, j] = w * (lp - lm) / (2 * eps)
+        np.testing.assert_allclose(grad, num, rtol=3e-2, atol=3e-3)
+    for i, j in ((0, 0), (head.W.shape[0] - 1, 4)):
+        orig = head.W[i, j]
+        head.W[i, j] = orig + eps
+        lp = ce_loss()
+        head.W[i, j] = orig - eps
+        lm = ce_loss()
+        head.W[i, j] = orig
+        num_w = w * (lp - lm) / (2 * eps)
+        assert abs(saved_W[i, j] - num_w) <= 3e-2 * abs(num_w) + 3e-3
+
+
+def _small_encoder_model(seed=5, enc_seed=11, latent_dim=4):
+    model = TinyJEPA(latent_dim=latent_dim, n_actions=5, seed=seed,
+                     pred_residual=True)
+    model.arch["enc"] = [1024, 8, latent_dim]
+    model.nets["enc"] = MLP([1024, 8, latent_dim], seed=enc_seed)
+    return model
+
+
+def test_action_aux_encoder_transition_gradients_flow_to_both_z_sides():
+    model = _small_encoder_model()
+    trainer = _Trainer(model, action_aux=True, action_aux_weight=0.2,
+                       action_aux_site="encoder_transition")
+    enc = model.nets["enc"]
+    head = trainer.action_head
+    rng = np.random.default_rng(21)
+    B = 4
+    ft = rng.random((B, 32, 32), dtype=np.float32)
+    fn = rng.random((B, 32, 32), dtype=np.float32)
+    fa = rng.integers(0, 5, size=B)
+    w = trainer.action_aux_weight
+
+    z_t0 = enc.forward(to_patches(ft)).copy()
+    z_n0 = enc.forward(to_patches(fn)).copy()
+    loss, g_zt, g_zn, _ = trainer._action_aux_transition_loss(
+        z_t0, z_n0, fa, scale=1.0)
+    assert np.linalg.norm(g_zt) > 0.0 and np.linalg.norm(g_zn) > 0.0
+
+    # Gradients of each half through the online encoder separately.
+    enc.forward(to_patches(ft))
+    enc.backward(g_zt)
+    side_t = [(l.gW.copy(), l.gb.copy()) for l in enc.layers]
+    enc.forward(to_patches(fn))
+    enc.backward(g_zn)
+    side_n = [(l.gW.copy(), l.gb.copy()) for l in enc.layers]
+    for (gw_t, _), (gw_n, _) in zip(side_t, side_n):
+        assert np.abs(gw_t).max() > 0.0 and np.abs(gw_n).max() > 0.0
+    total = [(w_t + w_n, b_t + b_n)
+             for (w_t, b_t), (w_n, b_n) in zip(side_t, side_n)]
+
+    # Finite differences of the transition CE under each side frozen:
+    # L_t(w) = CE([enc_w(ft), z_n0]) and L_n(w) = CE([z_t0, enc_w(fn)]).
+    def side_loss(which):
+        if which == "t":
+            zt = enc.forward(to_patches(ft))
+            feats = np.concatenate([zt, z_n0], axis=1)
+        else:
+            zn = enc.forward(to_patches(fn))
+            feats = np.concatenate([z_t0, zn], axis=1)
+        logits = head.forward(feats)
+        return _cross_entropy_loss_and_grad(logits, fa)[0]
+
+    eps = 1e-3
+    for li, i, j in ((0, 0, 0), (0, 3, 5), (1, 0, 0), (1, 2, 3)):
+        W = enc.layers[li].W
+        orig = W[i, j]
+        for which, side in (("t", side_t), ("n", side_n)):
+            W[i, j] = orig + eps
+            lp = side_loss(which)
+            W[i, j] = orig - eps
+            lm = side_loss(which)
+            W[i, j] = orig
+            num = w * (lp - lm) / (2 * eps)
+            ana = side[li][0][i, j]
+            assert abs(ana - num) <= 3e-2 * abs(num) + 3e-3
+        W[i, j] = orig + eps
+        lp = (side_loss("t") + side_loss("n"))
+        W[i, j] = orig - eps
+        lm = (side_loss("t") + side_loss("n"))
+        W[i, j] = orig
+        num = w * (lp - lm) / (2 * eps)
+        ana = total[li][0][i, j]
+        assert abs(ana - num) <= 3e-2 * abs(num) + 3e-3
+    assert loss > 0.0
+
+
+def test_action_aux_encoder_transition_full_step_encoder_grads_match_fd(
+        monkeypatch):
+    model = _small_encoder_model()
+    trainer = _Trainer(
+        model, action_aux=True, action_aux_weight=0.2,
+        action_aux_site="encoder_transition",
+        sigreg_weight=0.03, sadl_weight=0.01,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", rollout_steps=2, rollout_weight=0.5)
+    enc = model.nets["enc"]
+    rng = np.random.default_rng(21)
+    B = 4
+    ft = rng.random((B, 32, 32), dtype=np.float32)
+    fn = rng.random((B, 32, 32), dtype=np.float32)
+    fa = rng.integers(0, 5, size=B)
+    seq = (rng.integers(0, 5, size=(B, 2)),
+           rng.random((B, 2, 32, 32), dtype=np.float32))
+    shaped = rng.random(B).astype(np.float32)
+    rft = rng.random((B, 32, 32), dtype=np.float32)
+    rfa = rng.integers(0, 5, size=B)
+    rshaped = rng.random(B).astype(np.float32)
+    pxy = np.zeros((B, 2), np.float32)
+    axy = np.zeros((B, 2), np.float32)
+
+    # Freeze the EMA target and make the optimizer a no-op so repeated
+    # step() calls evaluate the same objective at perturbed weights.
+    trainer.ema = 1.0
+
+    class _NoopOpt:
+        def __init__(self, params):
+            self.params = params
+
+        def step(self):
+            pass
+
+    trainer.opt = _NoopOpt(trainer.opt.params)
+    monkeypatch.setattr("tiny_jepa.train._clip_global_norm",
+                        lambda grads, max_norm: None)
+
+    def zero_grads():
+        for l in enc.layers:
+            l.gW[:] = 0.0
+            l.gb[:] = 0.0
+
+    def step_loss():
+        zero_grads()
+        return trainer.step(ft, fa, fn, shaped, rft, rfa, rshaped, pxy, axy,
+                            seq=seq)
+
+    stats = step_loss()
+    assert np.isfinite(stats["loss"]) and stats["action_aux"] > 0.0
+    assert 0.0 <= stats["action_aux_acc"] <= 1.0
+    ana_W = [l.gW.copy() for l in enc.layers]
+    ana_b = [l.gb.copy() for l in enc.layers]
+
+    eps = 1e-3
+    for li, i, j in ((0, 0, 0), (0, 2, 5), (1, 0, 0), (1, 2, 3)):
+        W = enc.layers[li].W
+        orig = W[i, j]
+        W[i, j] = orig + eps
+        lp = step_loss()["loss"]
+        W[i, j] = orig - eps
+        lm = step_loss()["loss"]
+        W[i, j] = orig
+        num = (lp - lm) / (2 * eps)
+        assert abs(ana_W[li][i, j] - num) <= 3e-2 * abs(num) + 3e-3
+    for li, j in ((0, 0), (0, 5), (1, 0), (1, 3)):
+        b = enc.layers[li].b
+        orig = b[j]
+        b[j] = orig + eps
+        lp = step_loss()["loss"]
+        b[j] = orig - eps
+        lm = step_loss()["loss"]
+        b[j] = orig
+        num = (lp - lm) / (2 * eps)
+        assert abs(ana_b[li][j] - num) <= 3e-2 * abs(num) + 3e-3
+
+
+def test_action_aux_encoder_transition_not_applied_in_rollout_branch():
+    model = TinyJEPA(latent_dim=6, n_actions=5, seed=3, pred_residual=True)
+    trainer = _Trainer(model, action_aux=True, action_aux_weight=0.2,
+                       action_aux_site="encoder_transition", rollout_steps=2,
+                       rollout_weight=0.5)
+    rng = np.random.default_rng(7)
+    z0 = rng.normal(size=(4, 6)).astype(np.float32)
+    fa_seq = rng.integers(0, 5, size=(4, 2))
+    fn_seq = rng.random((4, 2, 32, 32), dtype=np.float32)
+    head = trainer.action_head
+    head.gW[:] = 0.0
+    head.gb[:] = 0.0
+    loss, gz0, _, _, aux_loss = trainer._rollout_branch(z0, fa_seq, fn_seq)
+    assert np.isfinite(loss) and np.all(np.isfinite(gz0))
+    # encoder_transition is a single-step online objective: the H_pred
+    # rollout steps neither read the head nor write its gradients.
+    assert aux_loss == 0.0
+    assert not np.any(head.gW) and not np.any(head.gb)
+
+
+def test_action_aux_site_h_pred_bitwise_unchanged_and_encoder_site_off():
+    rng = np.random.default_rng(123)
+    frames = rng.random((10, 7, 32, 32), dtype=np.float32)
+    actions = rng.integers(0, 5, size=(10, 6))
+    shaped = np.zeros((10, 6), dtype=np.float32)
+    shaped[:, 0] = 1.0
+    zeros = np.zeros((10, 7, 2), dtype=np.float32)
+    common = dict(pellet_xy=zeros, agent_xy=zeros, steps=6, batch=16,
+                  seed=0, log_every=0)
+    # Golden hashes captured at HEAD 22ff937, before action_aux_site was
+    # added: the default and explicit "h_pred" paths are bitwise identical.
+    h_roll = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=True, action_aux_weight=0.1, **common))
+    assert h_roll == (
+        "cac5c4ca6c76fc1b24f02499d8c7b7ebd1529f2bb66a4aa737963e455ac4aa87")
+    h_roll_explicit = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=True, action_aux_weight=0.1,
+        action_aux_site="h_pred", **common))
+    assert h_roll_explicit == h_roll
+    h_roll_sadl = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        pred_sigreg_weight=0.03, pred_sadl_weight=0.01,
+        pred_sadl_site="residual", action_aux=True, action_aux_weight=0.1,
+        **common))
+    assert h_roll_sadl == (
+        "bdda42fd319865be1b32f1d5528cfabcef76c5c9c618f765c5c14748c02ff66f")
+    h_single = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, action_aux=True,
+        action_aux_weight=0.1, **common))
+    assert h_single == (
+        "49bbae61d7f3d3e0534c7e11ebffb181b781cc8829456bf112680d540fc368ad")
+    # Selecting the encoder site with action_aux=False still creates no head
+    # and stays bitwise identical to the rollout-off golden path.
+    h_off = _param_hash(train_on_data(
+        frames, actions, shaped, pred_residual=True, rollout_steps=3,
+        action_aux=False, action_aux_site="encoder_transition", **common))
+    assert h_off == (
+        "3f7baa0fcee5ba4795660b1c1552c28ce19def3ff0b404fe5e1de6f452f36f81")
+
+
+def test_action_aux_encoder_transition_train_on_data_smoke():
+    frames, actions, shaped, px, ax = _random_data()
+    hist = []
+    kw = dict(steps=4, batch=16, seed=0, log_every=0, pred_residual=True,
+              rollout_steps=2, pellet_xy=px, agent_xy=ax)
+    m_base = train_on_data(frames, actions, shaped, **kw)
+    m_aux = train_on_data(
+        frames, actions, shaped, action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition", history=hist, **kw)
+    assert len(hist) == 4
+    for key in ("action_aux", "action_aux_acc", "roll", "loss"):
+        assert key in hist[-1] and np.isfinite(hist[-1][key])
+    assert 0.0 <= hist[-1]["action_aux_acc"] <= 1.0
+    assert list(hist[-1].keys())[-1] == "action_aux_acc"
+    # Trainer-owned head: model parameter count / shapes / checkpoint keys
+    # are unchanged.
+    assert _param_count(m_aux) == _param_count(m_base)
+    assert set(m_aux.nets) == set(m_base.nets)
+    for name in m_aux.nets:
+        assert (sorted(m_aux.nets[name].parameters())
+                == sorted(m_base.nets[name].parameters()))
+    with tempfile.TemporaryDirectory() as tmp:
+        p0 = os.path.join(tmp, "base.npz")
+        p1 = os.path.join(tmp, "with_action.npz")
+        m_base.save(p0)
+        m_aux.save(p1)
+        with np.load(p0, allow_pickle=True) as a, \
+                np.load(p1, allow_pickle=True) as b:
+            assert sorted(a.files) == sorted(b.files)
+    # The encoder_transition site reaches the online encoder weights.
+    enc_changed = any(
+        not np.array_equal(a, b)
+        for la, lb in zip(m_base.nets["enc"].layers,
+                          m_aux.nets["enc"].layers)
+        for a, b in ((la.W, lb.W), (la.b, lb.b)))
+    assert enc_changed
+
+    # Non-residual predictor without rollout also supports the site.
+    hist2 = []
+    m2 = train_on_data(
+        frames, actions, shaped, steps=3, batch=16, seed=0, log_every=0,
+        pellet_xy=px, agent_xy=ax, action_aux=True, action_aux_weight=0.1,
+        action_aux_site="encoder_transition", history=hist2)
+    assert all(np.isfinite(v) for h in hist2 for v in h.values())
+    assert "action_aux" in hist2[-1] and "pred_sadl" not in hist2[-1]

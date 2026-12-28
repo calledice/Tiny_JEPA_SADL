@@ -85,7 +85,8 @@ class _Trainer:
                  pred_sadl_site="latent",
                  reward_weight=2.0, dec_weight=0.25, variance_weight=1.0,
                  rollout_steps=0, rollout_weight=1.0,
-                 action_aux=False, action_aux_weight=0.1):
+                 action_aux=False, action_aux_weight=0.1,
+                 action_aux_site="h_pred"):
         self.model = model
         self.ema = ema
         self.reward_weight = float(reward_weight)
@@ -141,24 +142,43 @@ class _Trainer:
         self.rollout_steps = int(rollout_steps)
         self.rollout_weight = float(rollout_weight)
         # Opt-in action-conditioned auxiliary head: a single linear layer
-        # H_pred (predictor's final hidden activation, the SADL supply site)
-        # -> n_actions logits trained with cross-entropy against the action
-        # taken at that transition.  The head lives on the trainer, not on
-        # the model: it adds no checkpoint keys, is never used by planning or
-        # evaluation, and is not created at all when action_aux=False (so the
-        # default and all existing paths stay bitwise unchanged).  Its fixed
-        # init seed 0 does not touch the model/data RNG streams.
+        # trained with cross-entropy against the action taken at the sampled
+        # transition.  Two sites are available via ``action_aux_site``:
+        #   * "h_pred" (default, v4 behaviour): predictor's final hidden
+        #     activation H_pred -> a_t, applied to the single-step predictor
+        #     and every unrolled rollout step (uniform mean over H).
+        #   * "encoder_transition": online encoder transition
+        #     [z_t, z_{t+1}] -> a_t, applied to the sampled single-step
+        #     transition (ft, fa, fn).  Gradients enter BOTH z_t and z_{t+1}
+        #     through the online encoder (no stop-grad on either side; the
+        #     EMA target encoder is used only for the JEPA MSE target).
+        # The head lives on the trainer, not on the model: it adds no
+        # checkpoint keys, is never used by planning or evaluation, and is
+        # not created at all when action_aux=False (so the default and all
+        # existing paths stay bitwise unchanged).  Its fixed init seed 0 does
+        # not touch the model/data RNG streams.
         self.action_aux = bool(action_aux)
         self.action_aux_weight = float(action_aux_weight)
         if self.action_aux_weight < 0.0:
             raise ValueError("action_aux_weight must be non-negative")
         if self.action_aux and self.action_aux_weight <= 0.0:
             raise ValueError("action_aux=True requires action_aux_weight > 0")
+        if action_aux_site not in ("h_pred", "encoder_transition"):
+            raise ValueError(
+                "action_aux_site must be 'h_pred' or 'encoder_transition', "
+                f"got {action_aux_site!r}")
+        self.action_aux_site = action_aux_site
+        self.action_aux_h_pred = bool(
+            self.action_aux and action_aux_site == "h_pred")
+        self.action_aux_encoder = bool(
+            self.action_aux and action_aux_site == "encoder_transition")
         self.action_head = None
         if self.action_aux:
+            in_dim = (model.arch["pred"][-2]
+                      if self.action_aux_h_pred
+                      else 2 * model.latent_dim)
             self.action_head = Linear(
-                model.arch["pred"][-2], model.n_actions,
-                np.random.default_rng(0))
+                in_dim, model.n_actions, np.random.default_rng(0))
         self.enc_tgt = MLP(model.arch["enc"], seed=999)
         self._sync_target(hard=True)
         params = []
@@ -170,14 +190,16 @@ class _Trainer:
         self.opt = Adam(params, lr=lr)
 
     def _action_aux_loss(self, h_pred, targets, scale=1.0):
-        """Cross-entropy action classification from the predictor's H_pred.
+        """Cross-entropy action classification from an auxiliary feature site.
 
-        Returns ``(loss, grad_h_pred, accuracy)``.  Side effect: overwrites
-        ``action_head.gW/gb`` with ``scale * action_aux_weight`` times the
-        cross-entropy gradients, so callers that evaluate several sites in
-        one step must accumulate/restore the head gradients themselves.
-        ``grad_h_pred`` is the (already weighted and scaled) gradient to add
-        at the H_pred hidden site.
+        ``h_pred`` is the head's input feature matrix: H_pred for the
+        ``"h_pred"`` site, or ``[z_t, z_{t+1}]`` for the
+        ``"encoder_transition"`` site.  Returns ``(loss, grad_features,
+        accuracy)``.  Side effect: overwrites ``action_head.gW/gb`` with
+        ``scale * action_aux_weight`` times the cross-entropy gradients, so
+        callers that evaluate several sites in one step must accumulate/
+        restore the head gradients themselves.  ``grad_features`` is the
+        (already weighted and scaled) gradient to add at the input site.
         """
         logits = self.action_head.forward(h_pred)
         loss, g_logits, _ = _cross_entropy_loss_and_grad(logits, targets)
@@ -186,6 +208,27 @@ class _Trainer:
         w = np.float32(scale * self.action_aux_weight)
         grad_h = self.action_head.backward(g_logits * w)
         return loss, grad_h, acc
+
+    def _action_aux_transition_loss(self, z_t, z_next, targets, scale=1.0):
+        """Inverse-dynamics action cross-entropy on [z_t, z_{t+1}].
+
+        Returns ``(loss, grad_z_t, grad_z_next, accuracy)``.  Both halves of
+        the input are differentiable and no stop-grad is applied: callers
+        backprop ``grad_z_t`` through the online encoder on frame t and
+        ``grad_z_next`` through the online encoder on frame t+1.  Gradients
+        are already multiplied by ``scale * action_aux_weight``.
+        """
+        z_t = np.asarray(z_t, dtype=np.float32)
+        z_next = np.asarray(z_next, dtype=np.float32)
+        if z_t.shape != z_next.shape or z_t.ndim != 2:
+            raise ValueError(
+                f"z_t and z_next must have the same (B,D) shape, got "
+                f"{z_t.shape} and {z_next.shape}")
+        D = z_t.shape[1]
+        feats = np.concatenate([z_t, z_next], axis=1)
+        loss, g_feat, acc = self._action_aux_loss(
+            feats, targets, scale=scale)
+        return loss, g_feat[:, :D], g_feat[:, D:], acc
 
     def _sync_target(self, hard=False):
         for l, lt in zip(self.model.nets["enc"].layers, self.enc_tgt.layers):
@@ -208,8 +251,10 @@ class _Trainer:
         gz0 the gradient w.r.t. z0 (flows to encoder).  When predictor
         geometry weights are enabled the same demand/SADL terms are applied
         at every imagined step's (H_pred, Z_pred) site.  When ``action_aux``
-        is enabled the action head is applied to every imagined step's
-        H_pred against ``fa_seq[:, k]`` (uniform mean over the H steps).
+        is enabled at the ``"h_pred"`` site the action head is applied to
+        every imagined step's H_pred against ``fa_seq[:, k]`` (uniform mean
+        over the H steps); the ``"encoder_transition"`` site is an online
+        encoder objective and is not applied in this branch.
 
         All returned losses are averaged over the H steps and every gradient
         returned or merged into the predictor layers is scaled by the same
@@ -224,8 +269,8 @@ class _Trainer:
         nA = m.n_actions
         pred_geom = (self.pred_sigreg_weight > 0
                      or self.pred_sadl is not None or self.pred_residual
-                     or self.action_head is not None)
-        head = self.action_head
+                     or self.action_aux_h_pred)
+        head = self.action_head if self.action_aux_h_pred else None
         # Preserve head grads already accumulated by the single-step branch
         # (step() runs single-step backward before calling this branch).
         head_grad_prev = ((head.gW.copy(), head.gb.copy())
@@ -328,7 +373,7 @@ class _Trainer:
         pa = np.concatenate([z, one_hot(fa, m.n_actions)], axis=1)
         pred_geom = (self.pred_sigreg_weight > 0
                      or self.pred_sadl is not None or self.pred_residual
-                     or self.action_head is not None)
+                     or self.action_aux_h_pred)
         pred_delta = None
         if self.pred_residual:
             pred_h, pred_delta, pred_z = m.nets["pred"].forward_residual(pa)
@@ -354,13 +399,22 @@ class _Trainer:
             loss_pred_sadl, grad_pred_h, pred_sadl_diag = \
                 self.pred_sadl.loss_and_grad(pred_h, pred_geom_z)
             g_pred_sadl_h = self.pred_sadl_weight * grad_pred_h
-        # Optional action-conditioned auxiliary head at H_pred (the SADL
-        # supply site): cross-entropy H_pred -> a_t.  The head's own grads
-        # are written in place; the H_pred site gradient is added below.
+        # Optional action-conditioned auxiliary head: cross-entropy to
+        # classify the sampled action a_t.  At the "h_pred" site it reads
+        # the predictor's H_pred (the SADL supply site).  At the
+        # "encoder_transition" site it reads [z_t, z_{t+1}] from the online
+        # encoder on ft and fn; both halves are differentiated (no
+        # stop-grad) and their grads are added to the encoder backward below.
         loss_action, g_pred_action_h, action_acc = 0.0, None, 0.0
-        if self.action_head is not None:
+        g_action_zt, g_action_z_next = None, None
+        if self.action_aux_h_pred:
             loss_action, g_pred_action_h, action_acc = \
                 self._action_aux_loss(pred_h, fa, scale=1.0)
+        elif self.action_aux_encoder:
+            z_next_online = m.nets["enc"].forward(to_patches(fn))
+            (loss_action, g_action_zt, g_action_z_next, action_acc) = \
+                self._action_aux_transition_loss(
+                    z, z_next_online, fa, scale=1.0)
         g_pred_hidden = g_pred_sadl_h
         if g_pred_action_h is not None:
             g_pred_hidden = (g_pred_action_h if g_pred_hidden is None
@@ -438,11 +492,18 @@ class _Trainer:
             g_sadl_h = self.sadl_weight * grad_sadl_h
 
         # ---- encoder backward (replay activations per branch) -----------
-        # Linear.backward overwrites grads (not accumulates): save the reward
-        # branch's grads, run the main branch, then add them.
+        # Linear.backward overwrites grads (not accumulates): save each
+        # branch's grads, run the main (ft) branch, then add the saved ones.
         m.nets["enc"].forward(to_patches(rft))
         m.nets["enc"].backward(g_pra_full[:, :D])
         saved = [(l.gW.copy(), l.gb.copy()) for l in m.nets["enc"].layers]
+        # encoder_transition action aux: z_{t+1} side, online encoder on fn.
+        saved_next = None
+        if g_action_z_next is not None:
+            m.nets["enc"].forward(to_patches(fn))
+            m.nets["enc"].backward(g_action_z_next)
+            saved_next = [(l.gW.copy(), l.gb.copy())
+                          for l in m.nets["enc"].layers]
         m.nets["enc"].forward_with_hidden(to_patches(ft))
         g_enc = g_pa[:, :D] + gv + g_pz + g_az + g_dec_z
         if g_sig is not None:
@@ -451,10 +512,17 @@ class _Trainer:
             # _rollout_branch already applies 1/H and rollout_weight (to the
             # MSE part only, matching the loss assembled below).
             g_enc = g_enc + g_roll_z0
+        if g_action_zt is not None:
+            # encoder_transition action aux: z_t side, online encoder on ft.
+            g_enc = g_enc + g_action_zt
         m.nets["enc"].backward_from_sites(g_enc, g_sadl_h)
         for l, (gw, gb) in zip(m.nets["enc"].layers, saved):
             l.gW += gw
             l.gb += gb
+        if saved_next is not None:
+            for l, (gw, gb) in zip(m.nets["enc"].layers, saved_next):
+                l.gW += gw
+                l.gb += gb
 
         # ---- clip + step -------------------------------------------------
         _clip_global_norm(
@@ -611,7 +679,8 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                   lr=3e-4, reward_weight=2.0, dec_weight=0.25,
                   variance_weight=1.0,
                   rollout_steps=0, rollout_weight=1.0, history=None,
-                  action_aux=False, action_aux_weight=0.1):
+                  action_aux=False, action_aux_weight=0.1,
+                  action_aux_site="h_pred"):
     rng = np.random.default_rng(seed)
     trainer = _Trainer(model, lr=lr, sigreg_weight=sigreg_weight,
                        sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
@@ -628,7 +697,8 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                        rollout_steps=rollout_steps,
                        rollout_weight=rollout_weight,
                        action_aux=action_aux,
-                       action_aux_weight=action_aux_weight)
+                       action_aux_weight=action_aux_weight,
+                       action_aux_site=action_aux_site)
     t0 = time.time()
     for step in range(1, steps + 1):
         d = data_fn(rng)  # fresh data every step: no memorization possible
@@ -662,7 +732,7 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  pred_residual=False, pred_sadl_site="latent", history=None,
                  lr=3e-4, reward_weight=2.0, dec_weight=0.25,
                  variance_weight=1.0, action_aux=False,
-                 action_aux_weight=0.1):
+                 action_aux_weight=0.1, action_aux_site="h_pred"):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -697,14 +767,19 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     NormalizedSIGReg; requires pred_residual=True).
 
     action_aux=True (default False) adds an opt-in action-conditioned
-    auxiliary objective: a linear 5-class head on the predictor's final
-    hidden activation H_pred (the same site SADL writes to) is trained with
-    cross-entropy to classify the action taken at each transition, at both
-    the single-step site and every unrolled rollout step, with loss weight
-    ``action_aux_weight`` (default 0.1).  The head is owned by the trainer,
-    not the model: no checkpoint keys or model parameters change, it is
-    unused at evaluation/planning time, and action_aux=False leaves every
-    existing training path bitwise unchanged.
+    auxiliary objective: a linear 5-class head is trained with cross-entropy
+    to classify the action taken at each transition, with loss weight
+    ``action_aux_weight`` (default 0.1).  ``action_aux_site`` selects the
+    input site: "h_pred" (default) reads the predictor's final hidden
+    activation H_pred (the same site SADL writes to) at both the single-step
+    site and every unrolled rollout step; "encoder_transition" is an inverse
+    dynamics head reading the online encoder transition [z_t, z_{t+1}] on the
+    sampled single-step transition (ft, fa, fn), with gradients entering
+    both z_t and z_{t+1} through the online encoder (no stop-grad on either
+    side; the EMA target encoder is used only for the JEPA MSE target).  The
+    head is owned by the trainer, not the model: no checkpoint keys or model
+    parameters change, it is unused at evaluation/planning time, and
+    action_aux=False leaves every existing training path bitwise unchanged.
 
     If ``history`` is a list, one diagnostics dictionary is appended per
     training step.
@@ -736,7 +811,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                          dec_weight=dec_weight,
                          variance_weight=variance_weight,
                          history=history, action_aux=action_aux,
-                         action_aux_weight=action_aux_weight)
+                         action_aux_weight=action_aux_weight,
+                         action_aux_site=action_aux_site)
 
 
 def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
@@ -749,7 +825,8 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   pred_residual=False, pred_sadl_site="latent",
                   history=None, lr=3e-4, reward_weight=2.0,
                   dec_weight=0.25, variance_weight=1.0,
-                  action_aux=False, action_aux_weight=0.1):
+                  action_aux=False, action_aux_weight=0.1,
+                  action_aux_site="h_pred"):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -759,10 +836,14 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     uses a residual predictor ``z + delta`` (same parameters/checkpoint
     keys); ``pred_sadl_site="residual"`` moves the predictor geometry to the
     action-residual channel with a scale-invariant NormalizedSIGReg demand.
-    ``action_aux=True`` (default False) adds the opt-in linear H_pred ->
-    action cross-entropy auxiliary head, weighted by ``action_aux_weight``
-    (default 0.1); the head lives on the trainer (no model/checkpoint
-    changes) and is unused at evaluation time.
+    ``action_aux=True`` (default False) adds the opt-in linear action
+    cross-entropy auxiliary head, weighted by ``action_aux_weight`` (default
+    0.1); ``action_aux_site="h_pred"`` (default) reads the predictor's
+    H_pred (single-step + rollout steps), while
+    ``action_aux_site="encoder_transition"`` reads the online encoder
+    transition ``[z_t, z_{t+1}]`` on the sampled single-step transition and
+    backpropagates into both z sides.  The head lives on the trainer (no
+    model/checkpoint changes) and is unused at evaluation time.
     """
     frames = np.asarray(frames, dtype=np.float32)
     actions = np.asarray(actions, dtype=int)
@@ -795,4 +876,5 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                          dec_weight=dec_weight,
                          variance_weight=variance_weight,
                          history=history, action_aux=action_aux,
-                         action_aux_weight=action_aux_weight)
+                         action_aux_weight=action_aux_weight,
+                         action_aux_site=action_aux_site)
