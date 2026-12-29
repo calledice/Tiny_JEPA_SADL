@@ -715,6 +715,57 @@ extension was run. Raw results: `experiments/sadl_planning_recheck/results.json`
 log `run.log` (sha256 `1c1ad5c79b456a1d46f0cb6d708e4985f4b7acebd3906eaa2460b970764fd8c4`),
 report `experiments/sadl_planning_recheck/report.md`.
 
+### Seeds 130–132 training-budget check (user-requested; **`SADL_ADVANTAGE_MAINTAINED_ALL_BUDGETS`**; longer training did not improve planning)
+
+Post-hoc, user-requested training-budget check on fresh seeds 130–132 — **not**
+a rewrite of the frozen v2 verdict (v1 `FAIL` and v2 `ARCHITECTURE_ONLY` remain
+unchanged). Protocol (`experiments/sadl_budget_compare/protocol.md`, sha256
+`4e23446430770cf5d1983301e51a2dd54ca6ba19b2d596be30fa555f330a96dc`), script
+(`examples/sadl_budget_compare.py`, sha256
+`b85bc0612654d063a472cf2c5ec99ef39f163c8b140c45c426950cbce89cdf2b`) and tests
+(`tests/test_sadl_budget_compare.py`, 7 passed) were committed before running
+(`b04a252`). Two arms (`residual`, `sadl_residual`) × 3 seeds × 3 training
+budgets (`600, 1200, 2400` steps) = 18 runs; only `steps` varies from the
+frozen v2 config (batch 128, lr 3e-4, same data/held-out/value-head seeds,
+strict latent-value CEM planning 24×64, `plan_seed=9000`). A separate 2-run
+health check (seed 130, `sadl_residual`, 1200/2400) passed and reproduced the
+formal seed-130 runs exactly (max metric diff `0.0`). Sole primary metric:
+mean `latent_value_cem_pellets_per_episode ↑` per budget and its
+600→1200→2400 trend; no `0.75` floor, no p-value or per-seed-count gate;
+`pred_norm_mse ↓` and copy baseline are diagnostic only.
+
+| Steps | Arm (n=3) | `pellets/episode ↑` mean ± std | Δ `sadl_residual − residual` (↑ better) | `pred_norm_mse ↓` mean ± std (diagnostic) |
+|---:|---|---:|---:|---:|
+| 600 | `residual` | `0.3611 ± 0.0481` | 0 | `1.0167 ± 0.0242` |
+| 600 | `sadl_residual` | `0.5694 ± 0.1577` | **`+0.208333`** | `1.0212 ± 0.0244` |
+| 1200 | `residual` | `0.2917 ± 0.0833` | 0 | `1.0230 ± 0.0413` |
+| 1200 | `sadl_residual` | `0.3194 ± 0.0636` | **`+0.027778`** | `1.0134 ± 0.0524` |
+| 2400 | `residual` | `0.3056 ± 0.1684` | 0 | `1.2641 ± 0.1186` |
+| 2400 | `sadl_residual` | `0.4583 ± 0.2732` | **`+0.152778`** | `1.3638 ± 0.2435` |
+
+**Decision: `SADL_ADVANTAGE_MAINTAINED_ALL_BUDGETS`** — the mean SADL advantage
+is positive at all three budgets (`+0.208333`, `+0.027778`, `+0.152778`), though
+non-monotonic and smaller at 1200 steps (2/3 seeds improved at 1200 and 2400).
+Longer training did **not** improve planning: both arms are non-monotonic and
+lower at 2400 than 600 (`residual -0.055556`, `sadl_residual -0.111111`;
+`longer_training_improves_planning_600_to_2400_by_arm = false` for both), so
+low step count is not supported as the main bottleneck within this grid.
+Diagnostically, `pred_norm_mse ↓` means are `>1` at every budget/arm (only
+`1/3` seeds `<1` at 600 and 1200, `0/3` at 2400), so the predictor does not beat
+the copy baseline on average and the gap worsens at 2400. Raw results:
+`experiments/sadl_budget_compare/results.json` (sha256
+`22c128c8d0689d3b13a3048ae328956cdba5ef7dd84ff5b2471f8591631451bb`), log
+`run.log` (sha256
+`37c866b7e751b19f937f9ddb620418b6ee837c46561ebfc2d3ddfc30d1c7565f`), figure
+`experiments/sadl_budget_compare/budget_planning_summary.png`, tables
+`summary_table.csv` / `per_seed_metrics.csv`, health check
+`healthcheck.json` (sha256
+`2612bfcf2aae0d7c9036cd1bc9fc721324117ed88a031263d63dbbef04c04558`), report
+`experiments/sadl_budget_compare/report.md`. Note: the post-processing script
+`make_summary.py` was fixed after the run (a `KeyError` on `value_real_corr`
+in its first CSV pass and label layout only; protocol/formal script/results
+unchanged; pre-run sha `cefedd2d...` → final sha `8a28d7c7...`).
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

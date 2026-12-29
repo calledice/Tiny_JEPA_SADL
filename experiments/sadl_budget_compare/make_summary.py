@@ -103,25 +103,27 @@ def write_csvs(result, out_dir):
     ]
     for steps in budgets:
         for arm in arms:
-            stats = _analysis_stats(result, steps, arm)
+            cell = result["budget_results"][str(steps)]["arms"][arm]
+            summary = cell["summary"]
+            runs = cell["runs"]
             diag = _copy_diag(result, steps, arm)
             row = {
                 "training_steps": steps,
                 "arm": arm,
-                "n_seeds": stats[METRIC_PLAN]["n"],
+                "n_seeds": len(runs),
             }
             for key, short, direction in metric_cols:
                 row[f"{short}_mean_{direction}"] = (
-                    f"{stats[key]['mean']:.6f}")
+                    f"{summary[key]['mean']:.6f}")
                 row[f"{short}_std_{direction}"] = (
-                    f"{stats[key]['std']:.6f}")
+                    f"{summary[key]['std']:.6f}")
             row["n_runs_pred_norm_mse_lt_1"] = (
                 diag["n_runs_pred_norm_mse_lt_1"])
             row["pellets_per_episode_seeds_up"] = "|".join(
-                f"{v:.6f}" for v in stats[METRIC_PLAN]["values"])
+                f"{r['metrics'][METRIC_PLAN]:.6f}"
+                for r in sorted(runs, key=lambda r: int(r["seed"])))
             summary_rows.append(row)
 
-            runs = result["budget_results"][str(steps)]["arms"][arm]["runs"]
             for seed in seeds:
                 run = next(r for r in runs if int(r["seed"]) == int(seed))
                 m = run["metrics"]
@@ -189,13 +191,19 @@ def _plot_metric_panel(ax, result, metric, ylabel, title, higher_is_better,
                 x[j] + jit, vals, s=22, color=style["color"],
                 alpha=0.45, edgecolors="none", zorder=2)
         if annotate_means:
+            is_sadl = arm == "sadl_residual"
             for j in range(len(xs)):
                 ax.annotate(
                     f"{means[j]:.3f}",
                     (x[j], means[j]),
                     textcoords="offset points",
-                    xytext=(0, 10 if arm == "sadl_residual" else -16),
-                    ha="center", fontsize=8.5, color=style["color"])
+                    xytext=(8 if is_sadl else -8, 10 if is_sadl else -10),
+                    ha="left" if is_sadl else "right",
+                    va="bottom" if is_sadl else "top",
+                    fontsize=8.4, color=style["color"],
+                    bbox={"boxstyle": "round,pad=0.15",
+                          "facecolor": "white", "edgecolor": "none",
+                          "alpha": 0.8})
     if reference_line is not None:
         ax.axhline(
             reference_line["y"], color=reference_line["color"],
@@ -203,8 +211,8 @@ def _plot_metric_panel(ax, result, metric, ylabel, title, higher_is_better,
             label=reference_line["label"])
     ax.set_xticks(xs)
     ax.set_xticklabels([str(b) for b in budgets])
-    ax.set_xlabel("training steps (each run trains for this many steps; "
-                  "episodes stay 64 steps)")
+    ax.set_xlim(-0.45, 2.55)
+    ax.set_xlabel("training steps (planning episodes stay 64 steps)")
     ax.set_ylabel(ylabel)
     ax.set_title(title, fontsize=10.5)
     ax.grid(axis="y", alpha=0.25)
@@ -232,11 +240,12 @@ def make_figure(result, out_path):
         comp = result["training_budget_analysis"]["by_budget"][str(steps)][
             "primary_planning_comparison"]
         diffs.append(comp["second_minus_first_mean"])
-    diff_text = "sadl_residual − residual mean Δ (↑ better): " + " | ".join(
-        f"{steps} steps: {d:+.3f}" for steps, d in zip(budgets, diffs))
-    ax_a.legend(fontsize=8.5, loc="upper left", frameon=True)
+    diff_text = (
+        "mean Δ pellets/episode ↑ (sadl_residual − residual)\n"
+        + "  |  ".join(f"{steps} steps: {d:+.3f}"
+                       for steps, d in zip(budgets, diffs)))
     ax_a.text(
-        0.98, 0.98, diff_text, transform=ax_a.transAxes, ha="right",
+        0.5, -0.25, diff_text, transform=ax_a.transAxes, ha="center",
         va="top", fontsize=8.4,
         bbox={"boxstyle": "round,pad=0.3", "facecolor": "white",
               "edgecolor": "#BBBBBB", "alpha": 0.9})

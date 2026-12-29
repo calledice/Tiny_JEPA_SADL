@@ -1,0 +1,21 @@
+collecting training data: 64 x 32 (seed 12345)
+=== steps=1200 arm=sadl_residual: {'pred_residual': True, 'pred_sigreg_weight': 0.03, 'pred_sadl_weight': 0.01, 'pred_sadl_site': 'residual'} ===
+  seed 130: train=23.1s value=0.6s diag=0.1s plan=2.3s pred_norm=1.0201 pellets=0.375 actfrac=0.0108 actvar=0.0046 v_imag=0.397 z_erank=2.97 pred_erank=2.99
+=== steps=2400 arm=sadl_residual: {'pred_residual': True, 'pred_sigreg_weight': 0.03, 'pred_sadl_weight': 0.01, 'pred_sadl_site': 'residual'} ===
+  seed 130: train=45.2s value=0.6s diag=0.1s plan=2.3s pred_norm=1.2222 pellets=0.750 actfrac=0.0131 actvar=0.0075 v_imag=0.315 z_erank=3.06 pred_erank=2.98
+wrote experiments/sadl_budget_compare/healthcheck.json
+
+=== health check (technical only) ===
+passed: True
+  mode_is_healthcheck: True
+  run_status_complete: True
+  no_aborted_reason: True
+  not_exceeded: True
+  wall_within_cap: True
+  expected_runs_present: True
+  completed_runs_match: True
+  all_records_valid: True
+  integrity_before_ok: True
+  integrity_after_ok: True
+status: {"max_seconds": 2400.0, "exceeded": false, "completed_runs": 2, "planned_runs": 2, "complete": true, "wall_seconds": 74.69570469856262, "aborted_reason": null, "runs_wall_seconds": 74.19720697402954, "note_if_incomplete": null}
+integrity after: True True 48
