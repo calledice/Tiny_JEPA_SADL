@@ -645,6 +645,39 @@ Tests: `tests/test_action_bias.py` (6 tests),
 `tests/test_action_bias_screen.py` (36 tests), plus existing
 SADL/model/planning/planner-scoring/predictor-target suites.
 
+### Post-hoc simplified baseline re-analysis (seeds 0–9; user-requested, NOT pre-registered verdict)
+
+This is a **post-hoc, user-requested simplified reading** of the already frozen
+formal 10-seed v1/v2 results (`experiments/sadl_trial/results.json` and
+`experiments/sadl_trial_v2/results.json`). No retraining, no re-evaluation,
+and no change to frozen JSON, reports or original verdicts (v1 `FAIL`, v2
+`ARCHITECTURE_ONLY`). Criterion under this simplified reading: compare the
+mean of each arm's two primary metrics against `baseline` only — `0.75`
+planning floor, Gate B incremental requirement, p-values and per-seed counts
+are background only, not pass thresholds. Improvement-direction mean
+difference: `pred_norm_mse ↓` = `baseline_mean − arm_mean`; `latent_value_cem_pellets_per_episode ↑` =
+`arm_mean − baseline_mean` (positive = better than baseline).
+
+| Arm | `pred_norm_mse ↓` mean ± std | Δ vs baseline (↑ better) | seeds improved (background) | `pellets/episode ↑` mean ± std | Δ vs baseline (↑ better) | seeds improved (background) | Better on both means? |
+|---|---:|---:|---:|---:|---:|---:|---|
+| v1 `baseline` | `1.1119 ± 0.0473` | 0 | — | `0.3958 ± 0.1062` | 0 | — | baseline |
+| v1 `sadl` | `1.1635 ± 0.0417` | `-0.0517` | `0/10` | `0.4333 ± 0.1834` | `+0.0375` | `6/10` | No (prediction worse, planning better) |
+| v2 `baseline` | `1.1119 ± 0.0473` | 0 | — | `0.3958 ± 0.1062` | 0 | — | baseline |
+| v2 `residual` (no SADL) | `1.0220 ± 0.0250` | `+0.0899` | `10/10` | `0.4375 ± 0.2267` | `+0.0417` | `6/10` | Yes (architecture control) |
+| v2 `sadl_residual` | `1.0266 ± 0.0266` | `+0.0853` | `10/10` | `0.4875 ± 0.1390` | `+0.0917` | `7/10` | Yes |
+
+Under the simplified mean-only criterion, v2 `sadl_residual` is better than
+`baseline` on both primary metric means (v1 `sadl` only on planning;
+prediction is worse). **Boundary:** this is an overall gain of the added
+pipeline relative to baseline, **not SADL-attributable**: v2 `residual`
+already improves prediction by `+0.0899` (10/10 seeds), slightly more than
+`sadl_residual`'s `+0.0853`, and the frozen Gate B increment `residual → sadl_residual`
+is `-0.004627` on `pred_norm_mse ↓` (4/10 seeds improved) and `+0.0500` on
+`pellets/episode ↑` (6/10 seeds improved). Later screening runs (seeds ≥103)
+have no same-seed `baseline` arm, so the old seeds 0–9 baseline must not be
+stitched across seeds for comparison. Full tables, per-seed diffs, source
+sha256 and limits: `experiments/simple_baseline_reanalysis/report.md`.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
