@@ -678,6 +678,43 @@ have no same-seed `baseline` arm, so the old seeds 0–9 baseline must not be
 stitched across seeds for comparison. Full tables, per-seed diffs, source
 sha256 and limits: `experiments/simple_baseline_reanalysis/report.md`.
 
+### Seeds 127–129 simplified two-arm planning recheck (user-requested; **`SADL_PLANNING_EFFECTIVE`**)
+
+Post-hoc, user-requested simplified recheck — **not** a re-run or rewrite of
+the v2 pre-registered verdict (v1 `FAIL` and v2 `ARCHITECTURE_ONLY` on seeds
+0–9 remain frozen and unchanged). Protocol
+(`experiments/sadl_planning_recheck/protocol.md`, sha256
+`f1f1049ba36570cedc4a656c3bb76e08b93fd007404f24a10e094a25840cf484`), script
+(`examples/sadl_planning_recheck.py`, sha256
+`40d892bcd4ba1aedcc61104edd684ce87fbe53d23c25bc48af52db38e1300533`) and tests
+(`tests/test_sadl_planning_recheck.py`, 8 passed) were committed before running
+(`6f6f216`). Only two arms on fresh seeds 127–129 with the frozen v2 config
+(600 steps, batch 128, lr 3e-4, same data/held-out/value-head seeds, strict
+latent-value CEM planning 24×64, horizon 4 / 64 samples / 16 elite / 3 iters);
+no `baseline` arm, no tuning, no cross-seed stitching. Sole criterion: mean
+`latent_value_cem_pellets_per_episode ↑` of `sadl_residual` > `residual`
+(strict >, tie tolerance `1e-12`); no `0.75` floor, no p-value or per-seed
+threshold; `pred_norm_mse ↓` is diagnostic only.
+
+| Arm (seeds 127–129, n=3) | `pellets/episode ↑` mean ± std | Δ vs `residual` (↑ better) | seeds improved (background only) | `pred_norm_mse ↓` mean ± std (diagnostic) |
+|---|---:|---:|---:|---:|
+| `residual` | `0.2500 ± 0.1443` | 0 | — | `1.0416 ± 0.0423` |
+| `sadl_residual` | `0.4722 ± 0.1049` | **`+0.222222`** | `3/3` | `1.0327 ± 0.0357` |
+
+**Decision: `verdict = SADL_PLANNING_EFFECTIVE`, `sadl_planning_effective = true`**
+(mean `0.4722 > 0.2500`, mean difference `+0.222222 > 0`): under the
+user-requested simplified criterion, SADL is judged effective for planning
+on seeds 127–129. Background only: exact one-sided sign-flip p = `0.125`;
+both means are below the old `0.75` floor, which is not used here. Diagnostic
+`pred_norm_mse ↓` improved by `+0.008910` (2/3 seeds improved) and
+`mean_distance_px ↓` by `+0.524653` (2/3 seeds improved). Boundary: 3 fresh
+seeds, mean-only simplified criterion, not statistical significance and not a
+replacement of the frozen pre-registered verdicts; no data/steps/capacity
+extension was run. Raw results: `experiments/sadl_planning_recheck/results.json`
+(sha256 `b9d37bf878af6f818dcc97d4258636601e1c4c3aaa1d81a730ef602052b0c1d9`),
+log `run.log` (sha256 `1c1ad5c79b456a1d46f0cb6d708e4985f4b7acebd3906eaa2460b970764fd8c4`),
+report `experiments/sadl_planning_recheck/report.md`.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
