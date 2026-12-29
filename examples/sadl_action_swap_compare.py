@@ -1205,7 +1205,7 @@ def _model_record_ok(record, cfg, seed):
     pc = record.get("reward_head_precheck") or {}
     if pc.get("finite") is not True:
         return False
-    for key in REWARD_DIAG_KEYS:
+    for key in ("corr", "auc", "r2", "mse"):
         if not _is_finite_num(pc.get(key)):
             return False
     perm = record.get("strict_view_permission_check") or {}

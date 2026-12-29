@@ -1,0 +1,14 @@
+experiment=sadl_action_swap_compare mode=healthcheck seeds=[142] protocol_sha=6b4cb5dd9854d611 script_sha=8ed013b0989fff2f
+integrity_before_ok=True frozen=90 prior=48
+data_ready: train=(64, 33, 32, 32) heldout=(16, 33, 32, 32) data_s=0.183
+[residual::value_only_h256 seed=142] pellets=0.4167 dist=16.4647 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=3.632
+[residual::reward_plus_value_h64 seed=142] pellets=0.2500 dist=15.3043 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=2.773
+[model residual seed=142] params=219461 reward_params=2497 train_s=8.771 value_h64_s=0.545 value_h256_s=2.466 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 model_s=18.285
+[residual_action_swap::value_only_h256 seed=142] pellets=0.2500 dist=16.1057 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=3.601
+[residual_action_swap::reward_plus_value_h64 seed=142] pellets=0.2083 dist=16.5248 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=2.554
+[model residual_action_swap seed=142] params=219461 reward_params=2497 train_s=9.048 value_h64_s=0.573 value_h256_s=2.763 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 model_s=18.633
+[healthcheck] passed=False checks=30/31 errors=['result_complete']
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_action_swap_compare\healthcheck.json
+mode=healthcheck completed=4/4 wall_s=37.276030 exceeded=False complete=True aborted=None
+integrity_after_ok=True frozen=90 prior=48
+healthcheck failed: errors=['result_complete']; checks={'mode_is_healthcheck': True, 'seeds_only_healthcheck_seed': True, 'healthcheck_seed_is_142': True, 'arm_order_is_two_arms': True, 'scorer_order_is_two_scorers': True, 'cell_order_is_four_cells': True, 'fixed_config_matches': True, 'frozen_count_is_90': True, 'integrity_before_ok': True, 'integrity_after_ok': True, 'result_complete': False, 'planned_runs_4': True, 'completed_runs_4': True, 'not_exceeded': True, 'wall_within_cap': True, 'models_aligned': True, 'model_count_2': True, 'cell_count_4': True, 'all_run_records_valid': True, 'analysis_all_cells_aligned': True, 'analysis_matches_recomputation': True, 'decision_is_none_for_healthcheck': True, 'protocol_sha_matches_file': True, 'script_sha_matches_file': True, 'arm_specs_exact': True, 'primary_is_reward_plus_value_h64': True, 'secondary_is_value_only_h256': True, 'healthcheck_expected_seeds_frozen': True, 'world_model_base_exact': True, 'action_swap_arm_flags_exact': True, 'timings_finite_and_nonnegative': True}

@@ -578,10 +578,10 @@ def write_csvs(res):
                     v64["diagnostics"][asw.METRIC_VALUE_REAL]),
                 "value_h64_value_imag1_corr ↑": _fmt(
                     v64["diagnostics"][asw.METRIC_VALUE_IMAG]),
-                "reward_head_corr ↑": _fmt(pc[asw.METRIC_REWARD_CORR]),
-                "reward_head_auc ↑": _fmt(pc[asw.METRIC_REWARD_AUC]),
-                "reward_head_r2 ↑": _fmt(pc[asw.METRIC_REWARD_R2]),
-                "reward_head_mse ↓": _fmt(pc[asw.METRIC_REWARD_MSE]),
+                "reward_head_corr ↑": _fmt(pc["corr"]),
+                "reward_head_auc ↑": _fmt(pc["auc"]),
+                "reward_head_r2 ↑": _fmt(pc["r2"]),
+                "reward_head_mse ↓": _fmt(pc["mse"]),
                 "strict_view_passed ↔": bool(
                     m["strict_view_permission_check"]["passed"]),
                 "world_model_param_digest ↔":
