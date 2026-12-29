@@ -1,0 +1,32 @@
+{
+ "technical_only": true,
+ "coordinate_seed": 136,
+ "configs": [
+  "original",
+  "both"
+ ],
+ "coordinates": [
+  {
+   "config_id": "original",
+   "seed": 136,
+   "present": true,
+   "n_numeric_fields": 102,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "differing_fields": []
+  },
+  {
+   "config_id": "both",
+   "seed": 136,
+   "present": true,
+   "n_numeric_fields": 102,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "differing_fields": []
+  }
+ ],
+ "overall_max_abs_diff": 0.0,
+ "all_exact": true,
+ "healthcheck_passed": true,
+ "healthcheck_json_sha256": "9a8d36f8a803bfc55b3d8c9989bb826b2de5e1a5926cdaeef6d192757819ede2"
+}

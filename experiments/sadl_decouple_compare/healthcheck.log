@@ -1,0 +1,23 @@
+collecting training data: 64 x 32 (seed 12345)
+collecting training data: 256 x 32 (seed 12345)
+collecting heldout data: 16 x 32 (seed 54321)
+=== config=original capacity=default episodes=64 arm=residual: {'pred_residual': True, 'capacity': 'default'} ===
+  seed 136: train=8.6s value=0.6s diag=0.1s plan=2.1s params=219461 pred_norm=1.0292 pellets=0.667 dist=14.8 actfrac=0.0038 v_real=0.654 v_imag=0.394 z_erank=1.57
+=== config=both capacity=expanded episodes=256 arm=residual: {'pred_residual': True, 'capacity': 'expanded'} ===
+  seed 136: train=19.7s value=0.6s diag=0.2s plan=2.2s params=451973 pred_norm=0.9990 pellets=0.292 dist=15.3 actfrac=0.0151 v_real=0.711 v_imag=0.492 z_erank=2.99
+wrote experiments/sadl_decouple_compare/healthcheck.json
+
+=== health check (technical only) ===
+passed: True
+  mode_is_healthcheck: True
+  run_status_complete: True
+  no_aborted_reason: True
+  not_exceeded: True
+  wall_within_cap: True
+  expected_runs_present: True
+  completed_runs_match: True
+  all_records_valid: True
+  integrity_before_ok: True
+  integrity_after_ok: True
+status: {"max_seconds": 2400.0, "exceeded": false, "completed_runs": 2, "planned_runs": 2, "complete": true, "wall_seconds": 35.32171869277954, "runs_wall_seconds": 34.18773031234741, "aborted_reason": null, "note_if_incomplete": null}
+integrity after: True True 48

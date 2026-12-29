@@ -357,9 +357,9 @@ def make_figure(res, out_path=FIGURE):
             ax_plan.scatter(np.asarray([n_ep + offset]) + jitter, vals,
                             s=30, color=cap_colors[cap], alpha=0.55,
                             zorder=4, edgecolor="none")
-            ax_plan.text(n_ep + offset, m, f"{m:.3f}", ha="center",
-                         va="bottom", fontsize=8.8, fontweight="bold",
-                         color=cap_colors[cap])
+            ax_plan.text(n_ep + offset, m + s + 0.02, f"{m:.3f}",
+                         ha="center", va="bottom", fontsize=8.8,
+                         fontweight="bold", color=cap_colors[cap])
         ax_plan.errorbar(xs, means, yerr=stds, marker=marker, markersize=8,
                          linewidth=2.0, capsize=5, color=cap_colors[cap],
                          label=f"capacity={cap}", zorder=3)
@@ -382,16 +382,16 @@ def make_figure(res, out_path=FIGURE):
     dec = res["decision"]
     best = dec["best_world_model_selection"]
     ax_plan.text(
-        0.5, 0.96,
+        0.5, 0.02,
         f"Data main effect = {dec['data_main_effect']:+.3f} | "
         f"Capacity main effect = {dec['capacity_main_effect']:+.3f} | "
         f"data_only−capacity_only = "
         f"{dec['data_only_vs_capacity_only']:+.3f}\n"
         f"verdict = {dec['factor_verdict']}\n"
         f"selected best = {best['selected_config_id']} "
-        f"({best['selection_reason']})",
-        transform=ax_plan.transAxes, ha="center", va="top", fontsize=7.8,
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="#F7F7F7",
+        f"({best['selection']['selection_reason']})",
+        transform=ax_plan.transAxes, ha="center", va="bottom", fontsize=7.5,
+        bbox=dict(boxstyle="round,pad=0.28", facecolor="#F7F7F7",
                   edgecolor="#BBBBBB"))
 
     # B/C/D: bar panels for 4 cells
@@ -418,9 +418,8 @@ def make_figure(res, out_path=FIGURE):
                     f"{m:.3f}", ha="center", va="bottom", fontsize=8.5)
         if baseline is not None:
             ax.axhline(baseline, color="#777777", linestyle="--",
-                       linewidth=1.2, zorder=1)
-            ax.text(xpos[-1] + 0.42, baseline, "copy baseline = 1.0",
-                    ha="right", va="bottom", fontsize=8, color="#555555")
+                       linewidth=1.2, zorder=1, label="copy baseline = 1.0")
+            ax.legend(fontsize=7.8, loc="upper right", frameon=True)
         ax.set_xticks(xpos)
         ax.set_xticklabels([short[c] for c in CONFIG_ORDER], fontsize=7.8)
         ax.set_title(title, fontsize=10.5, pad=8)

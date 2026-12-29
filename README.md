@@ -827,6 +827,57 @@ tables `summary_table.csv` / `per_seed_metrics.csv`, health check
 remaining boundaries (data/capacity/value-head real-latent pool bundled at
 fixed 600 steps) are in the report.
 
+### Seeds 136–138 Stage 1 2×2 data/capacity decoupling (user-requested; **`NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE`**; best world model = `original`)
+
+Post-hoc, user-requested bounded decoupling on fresh seeds 136–138, residual
+only (no SADL), **not** a rewrite of frozen v2 or capacity verdicts.
+Pre-registered protocol (`experiments/sadl_decouple_compare/protocol.md`,
+sha256 `ef155dcce7626e899a4825e33b29e490baa0ad58823b0e61458ec8f7fd3191d0`),
+script (`examples/sadl_decouple_compare.py`, sha256
+`4cb6b545e91478c846c1538bd01b6fdc73ecab37b02c1461a54795fc1a27e353`) and
+summary script (`experiments/sadl_decouple_compare/make_summary.py`,
+pre-registered sha `3ac8bbf6...`, final after post-run figure-only fixes
+`70238dc7...`; protocol/formal script/raw results unchanged) were committed
+before training (`d898067`). Four configs × 3 seeds = 12 runs, all with
+`pred_residual=True`, 600 steps, batch 128, lr 3e-4, `rollout_steps=0`,
+value head hidden=64 (6,337 params), strict 24×64 value-only CEM
+(`plan_seed=9000`, horizon=4, samples=64, elite=16, iters=3, gamma=1.0):
+`original` (64 ep, default, 219,461), `data_only` (256 ep, default),
+`capacity_only` (64 ep, expanded, 451,973), `both` (256 ep, expanded).
+Sole primary metric: mean `latent_value_cem_pellets_per_episode ↑`; no
+`0.75` floor, no p-value or per-seed-count gate; `pred_norm_mse ↓` and all
+other metrics are diagnostic only. Separate 2-run health check (seed 136,
+`original` and `both`) passed 10/10 technical checks and matched formal
+seed-136 exactly (102 numeric fields each, max diff `0.0`); formal wall
+`224.30 s` < 2400 s, 12/12 complete, integrity intact (31 frozen files + 48
+historical hashes).
+
+| Config (n=3) | `pellets/episode ↑` mean ± std | `mean_distance_px ↓` (diag) | `pred_norm_mse ↓` (diag) | `value_real_corr ↑` (diag) | `value_imag1_corr ↑` (diag) |
+|---|---:|---:|---:|---:|---:|
+| `original` (64 ep, default) | **`0.5833 ± 0.1102`** | 14.8951 | 1.0466 | 0.5755 | 0.4096 |
+| `data_only` (256 ep, default) | `0.2917 ± 0.0417` | 15.9434 | 1.0250 | 0.7003 | 0.4695 |
+| `capacity_only` (64 ep, expanded) | `0.3472 ± 0.0241` | 16.1295 | 1.0617 | 0.6021 | 0.4360 |
+| `both` (256 ep, expanded) | `0.3472 ± 0.1339` | 15.5791 | 1.0101 | 0.7319 | 0.5355 |
+
+**Decision: `NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE`** — data main effect
+`-0.145833` (data_only−original `-0.291667`, both−capacity_only `0.000000`),
+capacity main effect `-0.090278` (capacity_only−original `-0.236111`,
+both−data_only `+0.055556`); neither is positive. Single-factor comparison
+`CAPACITY_ONLY_BETTER_THAN_DATA_ONLY` (`data_only − capacity_only =
+-0.055556`), but both are below `original`. **Best world model per
+pre-registered rule: `original`** (`unique_highest_mean_pellets_per_episode`;
+rule: highest mean pellets ↑, tie by lower mean `pred_norm_mse ↓`, then
+fewer params, then fixed config order). Representation diagnostics improve
+with expansion (e.g. `both` z_effective_rank 2.99 vs 1.85, pred_norm 1.0101
+vs 1.0466, value_real_corr 0.7319 vs 0.5755) but planning did not improve;
+representation health is not planning success. Raw results:
+`experiments/sadl_decouple_compare/results.json` (sha256
+`a19745fb6596483792468600d4e574943067749a0cfc9e3e751c599dd723acc0`), log
+`run.log`, figure `experiments/sadl_decouple_compare/decouple_planning_summary.png`,
+tables `summary_table.csv` / `per_seed_metrics.csv`, health check
+`healthcheck.json`, parity `healthcheck_parity.json`, report
+`experiments/sadl_decouple_compare/report.md`.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

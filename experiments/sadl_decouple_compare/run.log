@@ -1,0 +1,86 @@
+collecting training data: 64 x 32 (seed 12345)
+collecting training data: 256 x 32 (seed 12345)
+collecting heldout data: 16 x 32 (seed 54321)
+=== config=original capacity=default episodes=64 arm=residual: {'pred_residual': True, 'capacity': 'default'} ===
+  seed 136: train=9.2s value=0.7s diag=0.1s plan=2.2s params=219461 pred_norm=1.0292 pellets=0.667 dist=14.8 actfrac=0.0038 v_real=0.654 v_imag=0.394 z_erank=1.57
+  seed 137: train=8.4s value=0.6s diag=0.0s plan=2.1s params=219461 pred_norm=1.1051 pellets=0.625 dist=15.9 actfrac=0.0080 v_real=0.600 v_imag=0.431 z_erank=1.64
+  seed 138: train=8.4s value=0.6s diag=0.1s plan=2.1s params=219461 pred_norm=1.0055 pellets=0.458 dist=14.0 actfrac=0.0106 v_real=0.472 v_imag=0.404 z_erank=2.34
+=== config=data_only capacity=default episodes=256 arm=residual: {'pred_residual': True, 'capacity': 'default'} ===
+  seed 136: train=7.8s value=0.6s diag=0.1s plan=2.1s params=219461 pred_norm=1.0285 pellets=0.250 dist=16.4 actfrac=0.0100 v_real=0.697 v_imag=0.399 z_erank=2.08
+  seed 137: train=8.2s value=0.6s diag=0.1s plan=2.2s params=219461 pred_norm=1.0348 pellets=0.292 dist=16.8 actfrac=0.0147 v_real=0.751 v_imag=0.530 z_erank=2.43
+  seed 138: train=8.0s value=0.6s diag=0.1s plan=2.2s params=219461 pred_norm=1.0118 pellets=0.333 dist=14.6 actfrac=0.0091 v_real=0.653 v_imag=0.480 z_erank=2.03
+=== config=capacity_only capacity=expanded episodes=64 arm=residual: {'pred_residual': True, 'capacity': 'expanded'} ===
+  seed 136: train=25.3s value=0.6s diag=0.2s plan=2.4s params=451973 pred_norm=1.0819 pellets=0.333 dist=16.1 actfrac=0.0037 v_real=0.615 v_imag=0.466 z_erank=1.75
+  seed 137: train=22.8s value=0.6s diag=0.3s plan=2.3s params=451973 pred_norm=1.0441 pellets=0.375 dist=16.9 actfrac=0.0134 v_real=0.578 v_imag=0.397 z_erank=3.20
+  seed 138: train=19.9s value=0.6s diag=0.2s plan=2.3s params=451973 pred_norm=1.0592 pellets=0.333 dist=15.4 actfrac=0.0175 v_real=0.613 v_imag=0.445 z_erank=2.95
+=== config=both capacity=expanded episodes=256 arm=residual: {'pred_residual': True, 'capacity': 'expanded'} ===
+  seed 136: train=20.0s value=0.6s diag=0.3s plan=2.3s params=451973 pred_norm=0.9990 pellets=0.292 dist=15.3 actfrac=0.0151 v_real=0.711 v_imag=0.492 z_erank=2.99
+  seed 137: train=22.0s value=0.6s diag=0.2s plan=2.3s params=451973 pred_norm=1.0164 pellets=0.500 dist=16.5 actfrac=0.0146 v_real=0.761 v_imag=0.554 z_erank=3.36
+  seed 138: train=27.1s value=0.7s diag=0.3s plan=2.5s params=451973 pred_norm=1.0148 pellets=0.250 dist=15.0 actfrac=0.0168 v_real=0.724 v_imag=0.560 z_erank=2.60
+wrote experiments/sadl_decouple_compare/results.json
+
+=== summary by config (mean +/- std over seeds 136-138) ===
+[original] params=219461
+    pred_mse_1step                               0.2914 +/- 0.0230
+    copy_latent_mse_1step                        0.2784 +/- 0.0150
+    pred_norm_mse                                1.0466 +/- 0.0520
+    latent_value_cem_pellets_per_episode         0.5833 +/- 0.1102
+    latent_value_cem_mean_distance_px            14.8951 +/- 0.9616
+    action_explained_latent_variance_fraction    0.0075 +/- 0.0034
+    predictor_action_to_state_variance_ratio     0.0038 +/- 0.0006
+    value_real_corr                              0.5755 +/- 0.0938
+    value_imag1_corr                             0.4096 +/- 0.0190
+    z_effective_rank                             1.8509 +/- 0.4218
+    pred_z_effective_rank                        1.9594 +/- 0.4505
+[data_only] params=219461
+    pred_mse_1step                               0.2277 +/- 0.0282
+    copy_latent_mse_1step                        0.2222 +/- 0.0277
+    pred_norm_mse                                1.0250 +/- 0.0119
+    latent_value_cem_pellets_per_episode         0.2917 +/- 0.0417
+    latent_value_cem_mean_distance_px            15.9434 +/- 1.1778
+    action_explained_latent_variance_fraction    0.0112 +/- 0.0030
+    predictor_action_to_state_variance_ratio     0.0053 +/- 0.0013
+    value_real_corr                              0.7003 +/- 0.0490
+    value_imag1_corr                             0.4695 +/- 0.0663
+    z_effective_rank                             2.1811 +/- 0.2212
+    pred_z_effective_rank                        2.3449 +/- 0.2154
+[capacity_only] params=451973
+    pred_mse_1step                               0.1983 +/- 0.0473
+    copy_latent_mse_1step                        0.1864 +/- 0.0414
+    pred_norm_mse                                1.0617 +/- 0.0190
+    latent_value_cem_pellets_per_episode         0.3472 +/- 0.0241
+    latent_value_cem_mean_distance_px            16.1295 +/- 0.7779
+    action_explained_latent_variance_fraction    0.0115 +/- 0.0071
+    predictor_action_to_state_variance_ratio     0.0078 +/- 0.0034
+    value_real_corr                              0.6021 +/- 0.0213
+    value_imag1_corr                             0.4360 +/- 0.0356
+    z_effective_rank                             2.6345 +/- 0.7752
+    pred_z_effective_rank                        2.8243 +/- 0.7739
+[both] params=451973
+    pred_mse_1step                               0.1763 +/- 0.0204
+    copy_latent_mse_1step                        0.1746 +/- 0.0219
+    pred_norm_mse                                1.0101 +/- 0.0096
+    latent_value_cem_pellets_per_episode         0.3472 +/- 0.1339
+    latent_value_cem_mean_distance_px            15.5791 +/- 0.8109
+    action_explained_latent_variance_fraction    0.0155 +/- 0.0011
+    predictor_action_to_state_variance_ratio     0.0079 +/- 0.0022
+    value_real_corr                              0.7319 +/- 0.0257
+    value_imag1_corr                             0.5355 +/- 0.0379
+    z_effective_rank                             2.9860 +/- 0.3802
+    pred_z_effective_rank                        3.2463 +/- 0.3886
+
+comparison data_only_vs_original (original -> data_only): primary={'first_config_mean': 0.5833333333333333, 'second_config_mean': 0.2916666666666667, 'first_config_std': 0.1102396379610246, 'second_config_std': 0.04166666666666666, 'second_minus_first_mean': -0.2916666666666666, 'mean_difference_improvement_direction': -0.2916666666666667, 'higher_is_better': True, 'note': 'descriptive mean comparison only; no p-value, no gate'}
+
+comparison both_vs_capacity_only (capacity_only -> both): primary={'first_config_mean': 0.34722222222222215, 'second_config_mean': 0.34722222222222227, 'first_config_std': 0.024056261216234418, 'second_config_std': 0.13393959390267993, 'second_minus_first_mean': 1.1102230246251565e-16, 'mean_difference_improvement_direction': 1.850371707708594e-17, 'higher_is_better': True, 'note': 'descriptive mean comparison only; no p-value, no gate'}
+
+comparison capacity_only_vs_original (original -> capacity_only): primary={'first_config_mean': 0.5833333333333333, 'second_config_mean': 0.34722222222222215, 'first_config_std': 0.1102396379610246, 'second_config_std': 0.024056261216234418, 'second_minus_first_mean': -0.2361111111111111, 'mean_difference_improvement_direction': -0.23611111111111108, 'higher_is_better': True, 'note': 'descriptive mean comparison only; no p-value, no gate'}
+
+comparison both_vs_data_only (data_only -> both): primary={'first_config_mean': 0.2916666666666667, 'second_config_mean': 0.34722222222222227, 'first_config_std': 0.04166666666666666, 'second_config_std': 0.13393959390267993, 'second_minus_first_mean': 0.05555555555555558, 'mean_difference_improvement_direction': 0.05555555555555556, 'higher_is_better': True, 'note': 'descriptive mean comparison only; no p-value, no gate'}
+
+comparison both_vs_original (original -> both): primary={'first_config_mean': 0.5833333333333333, 'second_config_mean': 0.34722222222222227, 'first_config_std': 0.1102396379610246, 'second_config_std': 0.13393959390267993, 'second_minus_first_mean': -0.236111111111111, 'mean_difference_improvement_direction': -0.23611111111111108, 'higher_is_better': True, 'note': 'descriptive mean comparison only; no p-value, no gate'}
+
+comparison data_only_vs_capacity_only (capacity_only -> data_only): primary={'first_config_mean': 0.34722222222222215, 'second_config_mean': 0.2916666666666667, 'first_config_std': 0.024056261216234418, 'second_config_std': 0.04166666666666666, 'second_minus_first_mean': -0.05555555555555547, 'mean_difference_improvement_direction': -0.055555555555555546, 'higher_is_better': True, 'note': 'descriptive mean comparison only; no p-value, no gate'}
+
+decision: {"verdict": "NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE", "complete": true, "factor_verdict": "NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE", "data_effect_default_capacity": -0.2916666666666666, "data_effect_expanded_capacity": 1.1102230246251565e-16, "data_effects_by_capacity": {"default_capacity": -0.2916666666666666, "expanded_capacity": 1.1102230246251565e-16}, "data_main_effect": -0.14583333333333323, "data_main_effect_positive": false, "capacity_effect_64_episodes": -0.2361111111111111, "capacity_effect_256_episodes": 0.05555555555555558, "capacity_effects_by_episodes": {"64_episodes": -0.2361111111111111, "256_episodes": 0.05555555555555558}, "capacity_main_effect": -0.09027777777777776, "capacity_main_effect_positive": false, "interaction_primary_descriptive": 0.2916666666666667, "data_only_vs_capacity_only": -0.05555555555555547, "single_factor_verdict": "CAPACITY_ONLY_BETTER_THAN_DATA_ONLY", "best_world_model_selection": {"status": "SELECTED", "selected_config_id": "original", "selection_rule": "Across all 4 configs (3 seeds each), select the config with the highest mean latent_value_cem_pellets_per_episode \u2191 (mean over seeds). Ties within 1e-12 are broken by lower mean pred_norm_mse \u2193; if still tied, by fewer world-model parameters; if still tied, by fixed config order (original, data_only, capacity_only, both). No other metric is used.", "tie_tolerance": 1e-12, "selection": {"selected_config_id": "original", "selection_reason": "unique_highest_mean_pellets_per_episode", "selection_rule": "Across all 4 configs (3 seeds each), select the config with the highest mean latent_value_cem_pellets_per_episode \u2191 (mean over seeds). Ties within 1e-12 are broken by lower mean pred_norm_mse \u2193; if still tied, by fewer world-model parameters; if still tied, by fixed config order (original, data_only, capacity_only, both). No other metric is used.", "tie_tolerance": 1e-12, "fixed_config_order": ["original", "data_only", "capacity_only", "both"], "stages": {"1_highest_mean_pellets_candidates": ["original"], "2_lower_mean_pred_norm_mse_candidates": ["original"], "3_fewer_parameters_candidates": ["original"]}, "inputs": {"mean_pellets_per_episode": {"original": 0.5833333333333333, "data_only": 0.2916666666666667, "capacity_only": 0.34722222222222215, "both": 0.34722222222222227}, "mean_pred_norm_mse": {"original": 1.0466280634181682, "data_only": 1.025031578315905, "capacity_only": 1.0617102987600993, "both": 1.010059118735635}, "param_count": {"original": 219461, "data_only": 219461, "capacity_only": 451973, "both": 451973}}}, "selected_config": {"config_id": "original", "train_episodes": 64, "train_transitions": 2048, "capacity": "default", "param_count": 219461, "arm": "residual", "train_kwargs": {"pred_residual": true, "capacity": "default"}}, "selected_metrics": {"mean_pellets_per_episode": 0.5833333333333333, "mean_pred_norm_mse": 1.0466280634181682, "param_count": 219461}}, "factor_verdict_rule": "data_main_effect = mean(data_only-original, both-capacity_only); capacity_main_effect = mean(capacity_only-original, both-data_only); using mean latent_value_cem_pellets_per_episode \u2191 with tolerance 1e-12. Each is positive iff > 1e-12. Both positive -> BOTH_DATA_AND_CAPACITY_EFFECTIVE_DESCRIPTIVE; only data -> DATA_ONLY_EFFECTIVE_DESCRIPTIVE; only capacity -> CAPACITY_ONLY_EFFECTIVE_DESCRIPTIVE; neither -> NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE.", "criterion": "descriptive only: config-mean latent_value_cem_pellets_per_episode \u2191; no 0.75 floor, no p-value, no per-seed-count threshold; pred_norm_mse \u2193 and all other metrics are diagnostic only", "tie_tolerance": 1e-12}
+status: {"max_seconds": 2400.0, "exceeded": false, "completed_runs": 12, "planned_runs": 12, "complete": true, "wall_seconds": 224.3006570339203, "runs_wall_seconds": 223.27011966705322, "aborted_reason": null, "note_if_incomplete": null}
+integrity after: True True 48

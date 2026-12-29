@@ -1,0 +1,98 @@
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_decouple_compare\healthcheck_parity.json
+healthcheck parity: {"technical_only": true, "coordinate_seed": 136, "configs": ["original", "both"], "coordinates": [{"config_id": "original", "seed": 136, "present": true, "n_numeric_fields": 102, "max_abs_diff": 0.0, "all_exact": true, "differing_fields": []}, {"config_id": "both", "seed": 136, "present": true, "n_numeric_fields": 102, "max_abs_diff": 0.0, "all_exact": true, "differing_fields": []}], "overall_max_abs_diff": 0.0, "all_exact": true, "healthcheck_passed": true, "healthcheck_json_sha256": "9a8d36f8a803bfc55b3d8c9989bb826b2de5e1a5926cdaeef6d192757819ede2"}
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_decouple_compare\summary_table.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_decouple_compare\per_seed_metrics.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_decouple_compare\decouple_planning_summary.png
+decision: {
+ "verdict": "NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE",
+ "complete": true,
+ "factor_verdict": "NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE",
+ "data_effect_default_capacity": -0.2916666666666666,
+ "data_effect_expanded_capacity": 1.1102230246251565e-16,
+ "data_effects_by_capacity": {
+  "default_capacity": -0.2916666666666666,
+  "expanded_capacity": 1.1102230246251565e-16
+ },
+ "data_main_effect": -0.14583333333333323,
+ "data_main_effect_positive": false,
+ "capacity_effect_64_episodes": -0.2361111111111111,
+ "capacity_effect_256_episodes": 0.05555555555555558,
+ "capacity_effects_by_episodes": {
+  "64_episodes": -0.2361111111111111,
+  "256_episodes": 0.05555555555555558
+ },
+ "capacity_main_effect": -0.09027777777777776,
+ "capacity_main_effect_positive": false,
+ "interaction_primary_descriptive": 0.2916666666666667,
+ "data_only_vs_capacity_only": -0.05555555555555547,
+ "single_factor_verdict": "CAPACITY_ONLY_BETTER_THAN_DATA_ONLY",
+ "best_world_model_selection": {
+  "status": "SELECTED",
+  "selected_config_id": "original",
+  "selection_rule": "Across all 4 configs (3 seeds each), select the config with the highest mean latent_value_cem_pellets_per_episode \u2191 (mean over seeds). Ties within 1e-12 are broken by lower mean pred_norm_mse \u2193; if still tied, by fewer world-model parameters; if still tied, by fixed config order (original, data_only, capacity_only, both). No other metric is used.",
+  "tie_tolerance": 1e-12,
+  "selection": {
+   "selected_config_id": "original",
+   "selection_reason": "unique_highest_mean_pellets_per_episode",
+   "selection_rule": "Across all 4 configs (3 seeds each), select the config with the highest mean latent_value_cem_pellets_per_episode \u2191 (mean over seeds). Ties within 1e-12 are broken by lower mean pred_norm_mse \u2193; if still tied, by fewer world-model parameters; if still tied, by fixed config order (original, data_only, capacity_only, both). No other metric is used.",
+   "tie_tolerance": 1e-12,
+   "fixed_config_order": [
+    "original",
+    "data_only",
+    "capacity_only",
+    "both"
+   ],
+   "stages": {
+    "1_highest_mean_pellets_candidates": [
+     "original"
+    ],
+    "2_lower_mean_pred_norm_mse_candidates": [
+     "original"
+    ],
+    "3_fewer_parameters_candidates": [
+     "original"
+    ]
+   },
+   "inputs": {
+    "mean_pellets_per_episode": {
+     "original": 0.5833333333333333,
+     "data_only": 0.2916666666666667,
+     "capacity_only": 0.34722222222222215,
+     "both": 0.34722222222222227
+    },
+    "mean_pred_norm_mse": {
+     "original": 1.0466280634181682,
+     "data_only": 1.025031578315905,
+     "capacity_only": 1.0617102987600993,
+     "both": 1.010059118735635
+    },
+    "param_count": {
+     "original": 219461,
+     "data_only": 219461,
+     "capacity_only": 451973,
+     "both": 451973
+    }
+   }
+  },
+  "selected_config": {
+   "config_id": "original",
+   "train_episodes": 64,
+   "train_transitions": 2048,
+   "capacity": "default",
+   "param_count": 219461,
+   "arm": "residual",
+   "train_kwargs": {
+    "pred_residual": true,
+    "capacity": "default"
+   }
+  },
+  "selected_metrics": {
+   "mean_pellets_per_episode": 0.5833333333333333,
+   "mean_pred_norm_mse": 1.0466280634181682,
+   "param_count": 219461
+  }
+ },
+ "factor_verdict_rule": "data_main_effect = mean(data_only-original, both-capacity_only); capacity_main_effect = mean(capacity_only-original, both-data_only); using mean latent_value_cem_pellets_per_episode \u2191 with tolerance 1e-12. Each is positive iff > 1e-12. Both positive -> BOTH_DATA_AND_CAPACITY_EFFECTIVE_DESCRIPTIVE; only data -> DATA_ONLY_EFFECTIVE_DESCRIPTIVE; only capacity -> CAPACITY_ONLY_EFFECTIVE_DESCRIPTIVE; neither -> NEITHER_FACTOR_EFFECTIVE_DESCRIPTIVE.",
+ "criterion": "descriptive only: config-mean latent_value_cem_pellets_per_episode \u2191; no 0.75 floor, no p-value, no per-seed-count threshold; pred_norm_mse \u2193 and all other metrics are diagnostic only",
+ "tie_tolerance": 1e-12
+}
