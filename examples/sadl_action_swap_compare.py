@@ -820,10 +820,11 @@ def _cell_aligned(result, cell_id, mode=None):
         if model_metrics[METRIC_SWAP_GAP] != r["diagnostics"][
                 METRIC_SWAP_GAP]:
             return False
-        if model_metrics[METRIC_VALUE_REAL] != r["diagnostics"][
+        vh_diag = vh.get("diagnostics") or {}
+        if vh_diag.get(METRIC_VALUE_REAL) != r["diagnostics"][
                 METRIC_VALUE_REAL]:
             return False
-        if model_metrics[METRIC_VALUE_IMAG] != r["diagnostics"][
+        if vh_diag.get(METRIC_VALUE_IMAG) != r["diagnostics"][
                 METRIC_VALUE_IMAG]:
             return False
         if r.get("value_head_param_count") != int(vh["param_count"]):

@@ -1,0 +1,25 @@
+experiment=sadl_action_swap_compare mode=healthcheck seeds=[142] protocol_sha=3e3876c7c26fcfc0 script_sha=6dc7d11c9af42497
+integrity_before_ok=True frozen=90 prior=48
+data_ready: train=(64, 33, 32, 32) heldout=(16, 33, 32, 32) data_s=0.210
+[residual::value_only_h256 seed=142] pellets=0.4167 dist=16.4647 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=3.524
+[residual::reward_plus_value_h64 seed=142] pellets=0.2500 dist=15.3043 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=2.713
+[model residual seed=142] params=219461 reward_params=2497 train_s=9.271 value_h64_s=0.605 value_h256_s=2.601 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 model_s=18.840
+[residual_action_swap::value_only_h256 seed=142] pellets=0.2500 dist=16.1057 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=3.764
+[residual_action_swap::reward_plus_value_h64 seed=142] pellets=0.2083 dist=16.5248 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=2.937
+[model residual_action_swap seed=142] params=219461 reward_params=2497 train_s=9.497 value_h64_s=0.539 value_h256_s=2.686 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 model_s=19.519
+Traceback (most recent call last):
+  File "D:\Tianji\project\Tiny_JEPA_SADL\examples\sadl_action_swap_compare.py", line 1834, in <module>
+    main()
+  File "D:\Tianji\project\Tiny_JEPA_SADL\examples\sadl_action_swap_compare.py", line 1774, in main
+    result["analysis"] = compute_analysis(result)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Tianji\project\Tiny_JEPA_SADL\examples\sadl_action_swap_compare.py", line 849, in compute_analysis
+    and all(_cell_aligned(result, c, mode) for c in CELL_ORDER))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Tianji\project\Tiny_JEPA_SADL\examples\sadl_action_swap_compare.py", line 849, in <genexpr>
+    and all(_cell_aligned(result, c, mode) for c in CELL_ORDER))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Tianji\project\Tiny_JEPA_SADL\examples\sadl_action_swap_compare.py", line 823, in _cell_aligned
+    if model_metrics[METRIC_VALUE_REAL] != r["diagnostics"][
+       ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+KeyError: 'value_real_corr'

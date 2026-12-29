@@ -116,7 +116,7 @@ A 臂虽然也传入 weight=0.5 与 tau=1.0，但 `tiny_jepa/train.py` 仅在 `p
 - 另检查 `experiments/action_bias_screen/screening.json` 中 `historical_hashes_before` 的 **48 个历史哈希**不变。
 - 本阶段新文件（`examples/sadl_action_swap_compare.py`、`tests/test_sadl_action_swap_compare.py`、`experiments/sadl_action_swap_compare/make_summary.py`、本协议、原始 JSON/日志/CSV/图/报告/测试日志）在结果提交后冻结，供后续阶段核验。
 - 预注册文件 SHA-256（写入本协议时）：
-  - `examples/sadl_action_swap_compare.py`: `6dc7d11c9af42497e5960f78f52567f8ac8050f54e16eefacb56c4fd71f2466e`
+  - `examples/sadl_action_swap_compare.py`: `8ed013b0989fff2f250985e91064df6b96ad42a26ee439d41194efe49791b49f`
   - `tests/test_sadl_action_swap_compare.py`: `b1d7ff2c6380f89850884d8ff82e71ab31c0c451fb5c0108ce567c7cb901c697`
   - `experiments/sadl_action_swap_compare/make_summary.py`: `f27d3971e11570dfeae64076b293fd4f9d9d5ae1ada29922b0d06d2efd342591`
 - `results.json` 与 `healthcheck.json` 内记录本协议文件当时的 SHA-256（`protocol_sha256`）与脚本 SHA-256（`script_sha256`）；正式批 `make_summary.py` 校验两者与磁盘文件一致。
@@ -158,3 +158,10 @@ PYTHONIOENCODING=utf-8 /c/ProgramData/miniforge3/python -m pytest \
 - `report.md`, `test_run.log`, `make_summary.log`
 
 报告中所有指标名标注方向：`↑` 越大越好，`↓` 越小越好，`↔` 无单一方向（仅记录/诊断）。
+
+## 12. 预注册脚本故障修复披露（健康检查 attempt 1）
+
+- 预注册 commit `16decb5` 的脚本 SHA-256 为 `6dc7d11c9af42497e5960f78f52567f8ac8050f54e16eefacb56c4fd71f2466e`。
+- 首次运行 healthcheck（seed 142）时，4 个训练/规划读数均已完成（日志可见两臂两评分数值），但在写 `healthcheck.json` 前的后处理自检 `_cell_aligned` 中因 `KeyError: 'value_real_corr'` 崩溃：该函数误从 `_model_world_metrics` 取价值头专属诊断，而 `value_real_corr`/`value_imag1_corr` 存于 `value_heads[h].diagnostics`。因此 **未写出任何 `healthcheck.json` 或 `results.json`**，未产生正式结果。
+- 修复仅改动 `_cell_aligned` 中这两项诊断的取值来源（从 `value_heads[h].diagnostics` 取并与 run 记录比对），不改变数据、训练、action-swap 配置、价值头、规划评估或 verdict 规则；修复后脚本 SHA-256 为 `8ed013b0989fff2f250985e91064df6b96ad42a26ee439d41194efe49791b49f`，单元测试 13 passed。
+- 失败 attempt 的原始日志原样保留在 `attempts/healthcheck_attempt1_keyerror/healthcheck.log`，健康检查随后以修复后脚本完整重跑。本披露不改变任何预注册科学判据。
