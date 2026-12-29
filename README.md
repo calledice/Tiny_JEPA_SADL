@@ -1095,6 +1095,80 @@ log `run.log`, figure `action_swap_planning_summary.png`, tables
 `tests/test_sadl_action_swap_replicate_artifacts.py`. Stage-1/2/3/4 frozen
 results unchanged.
 
+### Seeds 150–152 Stage 6 action-swap weight sweep (user-requested; **`NO_ACTION_SWAP_WEIGHT_BEATS_BASELINE`**; best weight 0.0)
+
+Pre-registered before running (`17916fd`): protocol
+`experiments/sadl_action_swap_weight_sweep/protocol.md` (sha256 `3214e405...`),
+script `examples/sadl_action_swap_weight_sweep.py` (sha256 `ad8afb49...`),
+summary script `experiments/sadl_action_swap_weight_sweep/make_summary.py`
+(sha256 `c32dc679...`), unit tests
+`tests/test_sadl_action_swap_weight_sweep.py`. No post-registration or
+figure-only changes were made. Fixed Stage-1 `original` residual base on fresh
+seeds 150–152 (64 train episodes / 2048 transitions, default 219,461 params,
+`pred_residual=True`, `rollout_steps=0`, no SADL, 600 steps / batch 128 /
+lr 3e-4); four arms change only `action_swap_weight`: `weight_0.0` (baseline),
+`weight_0.1`, `weight_0.25`, `weight_0.5`, with `action_swap_tau=1.0` fixed.
+The weight=0.0 baseline uses `pred_action_swap=False` with inert
+`action_swap_weight=0.0` because `tiny_jepa.train` rejects
+`pred_action_swap=True` with weight <= 0; active arms use
+`pred_action_swap=True` and differ from each other only in
+`action_swap_weight` (disclosed in protocol/script/tests/intervention). Both
+reads `value_only_h256` (secondary, descriptive) and `reward_plus_value_h64`
+(primary, β=1.0) reuse the same world/reward/value heads per model. 12 world
+models + 24 planning runs complete (wall `219.952 s`; cap 1200 s). Health check
+seed 150: 31/31 checks passed, 8/8 runs, wall `87.990 s`; parity exact
+(`1241` numeric fields, max diff `0.0`); old frozen results unchanged
+(129 frozen entries + 48 historical hashes, including all 18 committed Stage-5
+files).
+
+| Weight (n=3, mean ± std) | Primary `reward_plus_value_h64` `pellets/episode ↑` | Δ vs weight 0 ↑ (per-seed Δ 150/151/152) | Primary `mean_distance_px ↓` | Secondary `value_only_h256` `pellets/episode ↑` |
+|---:|---:|---|---:|---:|
+| `0.0` (baseline) | **0.5000 ± 0.2732** | 0.0000 (0.0000 / 0.0000 / 0.0000) | 15.5834 | **0.5139 ± 0.1273** |
+| `0.1` | 0.4028 ± 0.2774 | −0.0972 (−0.2083 / −0.0417 / −0.0417) | 17.0942 | 0.4722 ± 0.1463 |
+| `0.25` | 0.2917 ± 0.2165 | −0.2083 (−0.1250 / −0.3333 / −0.1667) | 14.9580 | 0.2778 ± 0.1049 |
+| `0.5` | 0.2778 ± 0.2055 | −0.2222 (−0.1250 / −0.3750 / −0.1667) | 16.2328 | 0.2917 ± 0.1102 |
+
+**Pre-registered primary verdict**: `NO_ACTION_SWAP_WEIGHT_BEATS_BASELINE`
+(Kong simplified mean rule on `reward_plus_value_h64` `pellets/episode ↑`
+means; no 0.75 floor, no p-value, no per-seed gate). Best weight is `0.0`
+(baseline); no non-zero weight beats weight=0 (all non-zero arms 0/3 seeds
+above baseline). Highest non-zero arm is weight `0.1` at 0.4028, still −0.0972
+below baseline. Secondary descriptive best weight is also `0.0` (0.5139).
+Prediction/reward costs do **not** improve versus weight=0: `pred_norm_mse ↓`
+1.0445 → 1.1443 / 1.2611 / 1.5627 (+0.0998 / +0.2166 / +0.5182, all 3/3 seeds
+worse); `value_imag1_corr ↑` h64 0.3898 → 0.3259 / 0.3180 / 0.3455 (−0.0639 /
+−0.0718 / −0.0443) and h256 0.4149 → 0.3527 / 0.3543 / 0.3253 (−0.0622 /
+−0.0605 / −0.0896), all non-zero means below baseline; `reward_head_corr ↑`
+0.3386 → 0.3260 / 0.3234 / 0.2709, `reward_head_r2 ↑` −0.4438 → −0.5501 /
+−0.5864 / −0.7301, `reward_head_mse ↓` 0.1286 → 0.1380 / 0.1413 / 0.1541,
+`reward_head_auc ↑` 0.7682 → 0.7636 / 0.7490 / 0.7152. Lower weight `0.1`
+reduces the penalty relative to weight `0.5` (e.g. `pred_norm_mse` +0.0998 vs
++0.5182) but never returns to baseline. Primary `mean_distance_px ↓` is
+15.5834 → 17.0942 / 14.9580 / 16.2328; weight `0.25` has slightly lower mean
+distance (−0.625) but its pellets fall sharply (0.2917, 0/3 seeds better) and
+secondary distance is worst (17.4276 vs 15.4913), so it is not a task gain.
+Action diagnostics strengthen with weight while planning worsens:
+`predictor_action_swap_mse_gap ↑` 0.00612 → 0.02087 / 0.03142 / 0.04282 (all
+3/3 seeds higher, monotonic); `action_explained_latent_variance_fraction ↑`
+0.00983 → 0.01284 (+30.6%, 3/3) / 0.01206 (+22.6%, 2/3) / 0.01563 (+58.9%,
+3/3); `predictor_action_to_state_variance_ratio ↑` 0.00486 → 0.01476 /
+0.02462 / 0.05152 (3.04× / 5.07× / 10.60×, all 3/3 higher); effective ranks
+also rise (`z` 2.224 → 2.587 / 2.645 / 3.680; `h` 3.502 → 4.074 / 4.192 /
+5.955; `pred_h` 3.319 → 4.140 / 4.903 / 9.157), but representation health does
+not translate into planning benefit. `value_real_corr ↑` is mixed (h64 0.5177
+→ 0.5012 / 0.5456 / 0.5744; h256 0.5621 → 0.5897 / 0.5755 / 0.6038). No oracle
+dynamics used; no SADL; no failed healthcheck attempts; no post-registration
+figure fix. Raw results:
+`experiments/sadl_action_swap_weight_sweep/results.json` (sha256 `ef3b226a...`),
+log `run.log`, figure `action_swap_weight_sweep.png`, tables
+`summary_table.csv` / `weight_contrasts.csv` / `per_seed_metrics.csv` /
+`model_diagnostics.csv`, health check `healthcheck.json` + parity
+`healthcheck_parity.json`, report
+`experiments/sadl_action_swap_weight_sweep/report.md`, tests
+`tests/test_sadl_action_swap_weight_sweep.py` and
+`tests/test_sadl_action_swap_weight_sweep_artifacts.py`. Stage-1/2/3/4/5 frozen
+results unchanged.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

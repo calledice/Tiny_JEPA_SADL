@@ -1,0 +1,19 @@
+experiment=sadl_action_swap_weight_sweep mode=healthcheck seeds=[150] protocol_sha=3214e40541a92971 script_sha=ad8afb497604b040
+integrity_before_ok=True frozen=129 prior=48
+data_ready: train=(64, 33, 32, 32) heldout=(16, 33, 32, 32) data_s=0.206
+[weight_0.0::value_only_h256 seed=150] pellets=0.3750 dist=16.6077 pred_norm=1.07666 swap_gap=0.004747 action_explained=0.00763 plan_s=3.344
+[weight_0.0::reward_plus_value_h64 seed=150] pellets=0.5417 dist=15.1945 pred_norm=1.07666 swap_gap=0.004747 action_explained=0.00763 plan_s=2.608
+[model weight_0.0 seed=150] params=219461 reward_params=2497 train_s=8.991 value_h64_s=0.605 value_h256_s=2.848 pred_norm=1.07666 swap_gap=0.004747 action_explained=0.00763 model_s=18.526
+[weight_0.1::value_only_h256 seed=150] pellets=0.3333 dist=17.6304 pred_norm=1.16843 swap_gap=0.018825 action_explained=0.01313 plan_s=3.448
+[weight_0.1::reward_plus_value_h64 seed=150] pellets=0.3333 dist=15.6477 pred_norm=1.16843 swap_gap=0.018825 action_explained=0.01313 plan_s=3.064
+[model weight_0.1 seed=150] params=219461 reward_params=2497 train_s=9.138 value_h64_s=0.601 value_h256_s=2.391 pred_norm=1.16843 swap_gap=0.018825 action_explained=0.01313 model_s=18.745
+[weight_0.25::value_only_h256 seed=150] pellets=0.1667 dist=18.1289 pred_norm=1.23800 swap_gap=0.030336 action_explained=0.01175 plan_s=4.220
+[weight_0.25::reward_plus_value_h64 seed=150] pellets=0.4167 dist=14.5914 pred_norm=1.23800 swap_gap=0.030336 action_explained=0.01175 plan_s=2.986
+[model weight_0.25 seed=150] params=219461 reward_params=2497 train_s=10.779 value_h64_s=0.649 value_h256_s=2.384 pred_norm=1.23800 swap_gap=0.030336 action_explained=0.01175 model_s=21.140
+[weight_0.5::value_only_h256 seed=150] pellets=0.2500 dist=17.1226 pred_norm=1.46508 swap_gap=0.043007 action_explained=0.01234 plan_s=3.926
+[weight_0.5::reward_plus_value_h64 seed=150] pellets=0.4167 dist=16.2772 pred_norm=1.46508 swap_gap=0.043007 action_explained=0.01234 plan_s=2.652
+[model weight_0.5 seed=150] params=219461 reward_params=2497 train_s=12.443 value_h64_s=0.604 value_h256_s=9.382 pred_norm=1.46508 swap_gap=0.043007 action_explained=0.01234 model_s=29.140
+[healthcheck] passed=True checks=31/31 errors=[]
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_action_swap_weight_sweep\healthcheck.json
+mode=healthcheck completed=8/8 wall_s=87.989560 exceeded=False complete=True aborted=None
+integrity_after_ok=True frozen=129 prior=48

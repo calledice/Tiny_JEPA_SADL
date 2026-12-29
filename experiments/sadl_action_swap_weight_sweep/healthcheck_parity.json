@@ -1,0 +1,37 @@
+{
+ "healthcheck_file": "experiments/sadl_action_swap_weight_sweep/healthcheck.json",
+ "healthcheck_sha256": "34e267b30a0d4ef64e8fe564fd621db4bf6bd130b62049334a17cf29ef66389d",
+ "formal_file": "experiments/sadl_action_swap_weight_sweep/results.json",
+ "formal_sha256": "ef3b226ad6d1a63006c037064a0c6e5314e8f82e37ebfc5ae3c5b04abb3ae180",
+ "seed": 150,
+ "arms_compared": [
+  "weight_0.0",
+  "weight_0.1",
+  "weight_0.25",
+  "weight_0.5"
+ ],
+ "cells_compared": [
+  "weight_0.0::value_only_h256",
+  "weight_0.0::reward_plus_value_h64",
+  "weight_0.1::value_only_h256",
+  "weight_0.1::reward_plus_value_h64",
+  "weight_0.25::value_only_h256",
+  "weight_0.25::reward_plus_value_h64",
+  "weight_0.5::value_only_h256",
+  "weight_0.5::reward_plus_value_h64"
+ ],
+ "timings_excluded": [
+  "train_seconds",
+  "total_seed_seconds",
+  "value_head_train_seconds",
+  "plan_seconds",
+  "wall_seconds",
+  "runs_wall_seconds",
+  "data_seconds"
+ ],
+ "n_numeric_fields": 1241,
+ "max_abs_diff": 0.0,
+ "all_exact": true,
+ "issues": [],
+ "note": "technical parity only; not a scientific criterion"
+}

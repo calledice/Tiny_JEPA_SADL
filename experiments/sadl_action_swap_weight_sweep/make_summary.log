@@ -1,0 +1,6 @@
+stage6 summaries written
+healthcheck parity: {"seed": 150, "max_abs_diff": 0.0, "all_exact": true, "n_numeric_fields": 1241}
+verdict: NO_ACTION_SWAP_WEIGHT_BEATS_BASELINE
+primary: reward_plus_value_h64 best_weight= 0.0 best_arm= weight_0.0 best_mean= 0.49999999999999994 baseline_mean= 0.49999999999999994 best-baseline= 0.0
+primary arm means: {'weight_0.0': 0.49999999999999994, 'weight_0.1': 0.40277777777777785, 'weight_0.25': 0.2916666666666667, 'weight_0.5': 0.2777777777777778}
+secondary: value_only_h256 arm means= {'weight_0.0': 0.5138888888888888, 'weight_0.1': 0.47222222222222215, 'weight_0.25': 0.2777777777777778, 'weight_0.5': 0.2916666666666667} descriptive best weight= 0.0 descriptive best mean= 0.5138888888888888

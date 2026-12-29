@@ -1,0 +1,46 @@
+experiment=sadl_action_swap_weight_sweep mode=formal seeds=[150, 151, 152] protocol_sha=3214e40541a92971 script_sha=ad8afb497604b040
+integrity_before_ok=True frozen=129 prior=48
+data_ready: train=(64, 33, 32, 32) heldout=(16, 33, 32, 32) data_s=0.197
+[weight_0.0::value_only_h256 seed=150] pellets=0.3750 dist=16.6077 pred_norm=1.07666 swap_gap=0.004747 action_explained=0.00763 plan_s=3.433
+[weight_0.0::reward_plus_value_h64 seed=150] pellets=0.5417 dist=15.1945 pred_norm=1.07666 swap_gap=0.004747 action_explained=0.00763 plan_s=2.588
+[model weight_0.0 seed=150] params=219461 reward_params=2497 train_s=8.688 value_h64_s=0.586 value_h256_s=2.406 pred_norm=1.07666 swap_gap=0.004747 action_explained=0.00763 model_s=17.799
+[weight_0.1::value_only_h256 seed=150] pellets=0.3333 dist=17.6304 pred_norm=1.16843 swap_gap=0.018825 action_explained=0.01313 plan_s=3.502
+[weight_0.1::reward_plus_value_h64 seed=150] pellets=0.3333 dist=15.6477 pred_norm=1.16843 swap_gap=0.018825 action_explained=0.01313 plan_s=2.786
+[model weight_0.1 seed=150] params=219461 reward_params=2497 train_s=8.645 value_h64_s=0.584 value_h256_s=2.613 pred_norm=1.16843 swap_gap=0.018825 action_explained=0.01313 model_s=18.228
+[weight_0.25::value_only_h256 seed=150] pellets=0.1667 dist=18.1289 pred_norm=1.23800 swap_gap=0.030336 action_explained=0.01175 plan_s=3.805
+[weight_0.25::reward_plus_value_h64 seed=150] pellets=0.4167 dist=14.5914 pred_norm=1.23800 swap_gap=0.030336 action_explained=0.01175 plan_s=2.996
+[model weight_0.25 seed=150] params=219461 reward_params=2497 train_s=8.716 value_h64_s=0.596 value_h256_s=2.767 pred_norm=1.23800 swap_gap=0.030336 action_explained=0.01175 model_s=18.985
+[weight_0.5::value_only_h256 seed=150] pellets=0.2500 dist=17.1226 pred_norm=1.46508 swap_gap=0.043007 action_explained=0.01234 plan_s=3.535
+[weight_0.5::reward_plus_value_h64 seed=150] pellets=0.4167 dist=16.2772 pred_norm=1.46508 swap_gap=0.043007 action_explained=0.01234 plan_s=3.007
+[model weight_0.5 seed=150] params=219461 reward_params=2497 train_s=8.956 value_h64_s=0.594 value_h256_s=2.420 pred_norm=1.46508 swap_gap=0.043007 action_explained=0.01234 model_s=18.609
+[weight_0.0::value_only_h256 seed=151] pellets=0.5417 dist=15.3935 pred_norm=1.03965 swap_gap=0.003382 action_explained=0.01165 plan_s=3.636
+[weight_0.0::reward_plus_value_h64 seed=151] pellets=0.7500 dist=14.7083 pred_norm=1.03965 swap_gap=0.003382 action_explained=0.01165 plan_s=2.747
+[model weight_0.0 seed=151] params=219461 reward_params=2497 train_s=8.035 value_h64_s=0.597 value_h256_s=2.579 pred_norm=1.03965 swap_gap=0.003382 action_explained=0.01165 model_s=17.686
+[weight_0.1::value_only_h256 seed=151] pellets=0.4583 dist=15.7011 pred_norm=1.13111 swap_gap=0.023127 action_explained=0.01364 plan_s=3.749
+[weight_0.1::reward_plus_value_h64 seed=151] pellets=0.7083 dist=16.7458 pred_norm=1.13111 swap_gap=0.023127 action_explained=0.01364 plan_s=2.801
+[model weight_0.1 seed=151] params=219461 reward_params=2497 train_s=8.639 value_h64_s=0.633 value_h256_s=2.396 pred_norm=1.13111 swap_gap=0.023127 action_explained=0.01364 model_s=18.314
+[weight_0.25::value_only_h256 seed=151] pellets=0.2917 dist=17.0261 pred_norm=1.26934 swap_gap=0.035334 action_explained=0.01486 plan_s=3.505
+[weight_0.25::reward_plus_value_h64 seed=151] pellets=0.4167 dist=16.1836 pred_norm=1.26934 swap_gap=0.035334 action_explained=0.01486 plan_s=2.771
+[model weight_0.25 seed=151] params=219461 reward_params=2497 train_s=9.176 value_h64_s=0.609 value_h256_s=2.629 pred_norm=1.26934 swap_gap=0.035334 action_explained=0.01486 model_s=18.796
+[weight_0.5::value_only_h256 seed=151] pellets=0.2083 dist=16.1364 pred_norm=1.60100 swap_gap=0.051069 action_explained=0.02379 plan_s=3.525
+[weight_0.5::reward_plus_value_h64 seed=151] pellets=0.3750 dist=17.2594 pred_norm=1.60100 swap_gap=0.051069 action_explained=0.02379 plan_s=2.701
+[model weight_0.5 seed=151] params=219461 reward_params=2497 train_s=9.242 value_h64_s=0.575 value_h256_s=2.450 pred_norm=1.60100 swap_gap=0.051069 action_explained=0.02379 model_s=18.598
+[weight_0.0::value_only_h256 seed=152] pellets=0.6250 dist=14.4728 pred_norm=1.01720 swap_gap=0.010236 action_explained=0.01022 plan_s=3.557
+[weight_0.0::reward_plus_value_h64 seed=152] pellets=0.2083 dist=16.8474 pred_norm=1.01720 swap_gap=0.010236 action_explained=0.01022 plan_s=2.618
+[model weight_0.0 seed=152] params=219461 reward_params=2497 train_s=7.915 value_h64_s=0.578 value_h256_s=2.378 pred_norm=1.01720 swap_gap=0.010236 action_explained=0.01022 model_s=17.150
+[weight_0.1::value_only_h256 seed=152] pellets=0.6250 dist=15.4679 pred_norm=1.13323 swap_gap=0.020661 action_explained=0.01175 plan_s=3.689
+[weight_0.1::reward_plus_value_h64 seed=152] pellets=0.1667 dist=18.8891 pred_norm=1.13323 swap_gap=0.020661 action_explained=0.01175 plan_s=2.642
+[model weight_0.1 seed=152] params=219461 reward_params=2497 train_s=9.036 value_h64_s=0.626 value_h256_s=2.427 pred_norm=1.13323 swap_gap=0.020661 action_explained=0.01175 model_s=18.514
+[weight_0.25::value_only_h256 seed=152] pellets=0.3750 dist=17.1278 pred_norm=1.27588 swap_gap=0.028591 action_explained=0.00957 plan_s=3.678
+[weight_0.25::reward_plus_value_h64 seed=152] pellets=0.0417 dist=14.0992 pred_norm=1.27588 swap_gap=0.028591 action_explained=0.00957 plan_s=2.657
+[model weight_0.25 seed=152] params=219461 reward_params=2497 train_s=8.504 value_h64_s=0.577 value_h256_s=2.395 pred_norm=1.27588 swap_gap=0.028591 action_explained=0.00957 model_s=17.909
+[weight_0.5::value_only_h256 seed=152] pellets=0.4167 dist=16.1425 pred_norm=1.62204 swap_gap=0.034392 action_explained=0.01075 plan_s=3.465
+[weight_0.5::reward_plus_value_h64 seed=152] pellets=0.0417 dist=15.1616 pred_norm=1.62204 swap_gap=0.034392 action_explained=0.01075 plan_s=2.684
+[model weight_0.5 seed=152] params=219461 reward_params=2497 train_s=9.036 value_h64_s=0.640 value_h256_s=2.988 pred_norm=1.62204 swap_gap=0.034392 action_explained=0.01075 model_s=18.915
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_action_swap_weight_sweep\results.json
+mode=formal completed=24/24 wall_s=219.951694 exceeded=False complete=True aborted=None
+integrity_after_ok=True frozen=129 prior=48
+DECISION verdict=NO_ACTION_SWAP_WEIGHT_BEATS_BASELINE primary=reward_plus_value_h64 best_weight=0.0 best_arm=weight_0.0 best_mean=0.49999999999999994 baseline_mean=0.49999999999999994 best_minus_baseline=0.0 max_nonzero_mean=0.40277777777777785 max_nonzero_minus_baseline=-0.0972222222222221 secondary=value_only_h256 secondary_best_weight_descriptive=0.0 secondary_best_mean_descriptive=0.5138888888888888
+PRIMARY_ARMS weight_0.0=0.500000 weight_0.1=0.402778 weight_0.25=0.291667 weight_0.5=0.277778
+SECONDARY_ARMS weight_0.0=0.513889 weight_0.1=0.472222 weight_0.25=0.277778 weight_0.5=0.291667
+no non-zero action-swap weight beats the weight=0.0 baseline in mean pellets/episode under reward_plus_value_h64
