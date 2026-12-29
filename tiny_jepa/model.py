@@ -50,7 +50,39 @@ ARCH = {
     "agenth": [32, 32, 2],
 }
 
+CAPACITIES = ("default", "expanded")
+
 SUBJECTS = ("enc", "pred", "reward", "dec", "pellet", "agenth")
+
+
+def arch_spec(capacity, latent_dim=LATENT_DIM, n_actions=N_ACTIONS):
+    """Return the ordered architecture dict for an opt-in capacity setting.
+
+    ``"default"`` is the original tiny-jepa architecture (bitwise unchanged).
+    ``"expanded"`` is the opt-in wider world model: the input layer (1024)
+    and latent width (``latent_dim``) are unchanged, while the encoder hidden
+    layers widen from 128->64 to 256->128, the predictor hidden layer from
+    64 to 128, and the reward/decoder hidden layers uniformly from 64 to 128.
+    The auxiliary perception heads keep their default shapes.
+    """
+    if capacity not in CAPACITIES:
+        raise ValueError(
+            f"capacity must be one of {CAPACITIES}, got {capacity!r}")
+    if capacity == "default":
+        return {
+            k: ([1024, 128, 64, latent_dim] if k == "enc"
+                else [latent_dim + n_actions, 64, latent_dim] if k == "pred"
+                else [latent_dim + n_actions, 64, 1] if k == "reward"
+                else [latent_dim, 64, 1024] if k == "dec"
+                else [latent_dim, latent_dim, 2])
+            for k in SUBJECTS}
+    return {
+        k: ([1024, 256, 128, latent_dim] if k == "enc"
+            else [latent_dim + n_actions, 128, latent_dim] if k == "pred"
+            else [latent_dim + n_actions, 128, 1] if k == "reward"
+            else [latent_dim, 128, 1024] if k == "dec"
+            else [latent_dim, latent_dim, 2])
+        for k in SUBJECTS}
 
 
 def to_patches(frames):
@@ -88,19 +120,18 @@ class TinyJEPA:
     """Action-conditioned JEPA world model."""
 
     def __init__(self, latent_dim=LATENT_DIM, n_actions=N_ACTIONS, seed=0,
-                 pred_residual=False, action_bias=False):
+                 pred_residual=False, action_bias=False, capacity="default"):
         self.latent_dim = latent_dim
         self.n_actions = n_actions
         self.pred_residual = bool(pred_residual)
         self.action_bias = bool(action_bias)
+        if capacity not in CAPACITIES:
+            raise ValueError(
+                f"capacity must be one of {CAPACITIES}, got {capacity!r}")
+        self.capacity = capacity
         if self.action_bias and not self.pred_residual:
             raise ValueError("action_bias=True requires pred_residual=True")
-        arch = {k: ([1024, 128, 64, latent_dim] if k == "enc"
-                    else [latent_dim + n_actions, 64, latent_dim] if k == "pred"
-                    else [latent_dim + n_actions, 64, 1] if k == "reward"
-                    else [latent_dim, 64, 1024] if k == "dec"
-                    else [latent_dim, latent_dim, 2])
-                for k in SUBJECTS}
+        arch = arch_spec(capacity, latent_dim, n_actions)
         self.arch = arch
         self.nets = {}
         for i, (k, v) in enumerate(arch.items()):
@@ -342,6 +373,10 @@ class TinyJEPA:
             # Omit the key for the default path so existing (action_bias=False)
             # checkpoints keep their exact serialized form.
             cfg["action_bias"] = True
+        if self.capacity != "default":
+            # Omit the key for the default path so existing checkpoints keep
+            # their exact serialized form.
+            cfg["capacity"] = self.capacity
         config = json.dumps(cfg)
         np.savez(path, config=np.array(config),
                  **{k: np.asarray(v) for k, v in arrays.items()})
@@ -354,7 +389,8 @@ class TinyJEPA:
         model = cls(latent_dim=config["latent_dim"],
                     n_actions=config["n_actions"], seed=0,
                     pred_residual=bool(config.get("pred_residual", False)),
-                    action_bias=bool(config.get("action_bias", False)))
+                    action_bias=bool(config.get("action_bias", False)),
+                    capacity=config.get("capacity", "default"))
         for name in config["subjects"]:
             params = {}
             for key in data.files:

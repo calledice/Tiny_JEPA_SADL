@@ -1041,7 +1041,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  action_aux_weight=0.1, action_aux_site="h_pred",
                  action_aux_stop_grad_z_t=False, pred_action_swap=False,
                  action_swap_weight=0.1, action_swap_tau=1.0,
-                 pred_target="ema", action_bias=False, trainer_out=None):
+                 pred_target="ema", action_bias=False, trainer_out=None,
+                 capacity="default"):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -1130,6 +1131,15 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     the live ``_Trainer`` is stored under key ``"trainer"`` (giving access
     to e.g. the EMA target encoder) without changing training.
 
+    ``capacity`` selects the opt-in world-model width (default ``"default"``
+    keeps the original TinyJEPA architecture, initialisation and checkpoint
+    format bitwise unchanged): ``"expanded"`` widens the encoder hidden
+    layers 128->64 to 256->128, the predictor hidden layer 64->128, and the
+    reward/decoder hidden layers uniformly 64->128 while keeping the 1024
+    input layer and ``latent_dim`` unchanged.  SADL/SIGReg dimensions follow
+    the model's H/Z sites automatically; the value head is trained
+    separately and is unaffected.
+
     If ``history`` is a list, one diagnostics dictionary is appended per
     training step.
 
@@ -1138,7 +1148,8 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     Their defaults preserve the original tiny-jepa objective.
     """
     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed,
-                     pred_residual=pred_residual, action_bias=action_bias)
+                     pred_residual=pred_residual, action_bias=action_bias,
+                     capacity=capacity)
 
     def data_fn(rng):
         return _collect_env_episodes(env_fn, 12, ep_len, int(rng.integers(1e9)))
@@ -1183,7 +1194,7 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                   pred_action_swap=False, action_swap_weight=0.1,
                   action_swap_tau=1.0, pred_target="ema", action_bias=False,
-                  trainer_out=None):
+                  trainer_out=None, capacity="default"):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -1219,6 +1230,13 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     ``"pred.action_bias"``; the default ``action_bias=False`` path is bitwise
     unchanged.
 
+    ``capacity="default"`` preserves the original TinyJEPA architecture,
+    initialisation and checkpoint format bitwise.  ``capacity="expanded"``
+    (opt-in) widens the encoder hidden layers 128->64 to 256->128, the
+    predictor hidden layer 64->128, and the reward/decoder hidden layers
+    uniformly 64->128, keeping the 1024 input layer and ``latent_dim``
+    unchanged; see :func:`tiny_jepa.model.arch_spec`.
+
     ``pred_target="ema"`` (default) preserves the original EMA-target
     predictor MSE bitwise; ``pred_target="online_stop_grad"`` (opt-in) uses
     the online encoder on the target frames as a stop-grad constant for both
@@ -1241,7 +1259,8 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
          "pellet_xy": np.asarray(pellet_xy, dtype=np.float32),
          "agent_xy": np.asarray(agent_xy, dtype=np.float32)}
     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed,
-                     pred_residual=pred_residual, action_bias=action_bias)
+                     pred_residual=pred_residual, action_bias=action_bias,
+                     capacity=capacity)
     return _run_training(model, lambda rng: d, steps, batch, seed,
                          log_every, aux_weight, sigreg_weight=sigreg_weight,
                          sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
