@@ -5,21 +5,32 @@ Outputs into this directory (or --out-dir):
   * summary_table.csv, pairwise_differences.csv, per_seed_metrics.csv
   * visualization_data.json
   * seed0_episode0_trajectories.json, seed0_trajectory_points.csv
+  * seed0_episode1_trajectories.json, seed0_episode1_trajectory_points.csv
   * three_arm_10seed_summary.png
   * seed0_episode0_trajectories.png
+  * seed0_episode1_trajectories.png
 
 The 10-seed tables and the overall mean +/- std figure are computed from
 experiments/sadl_trial_v2/results.json (read-only; frozen sha256 checked).
 
-The seed 0 / episode 0 trajectory figure reproduces the three arms with the
-exact frozen v2 training / value-head / strict planning configuration, fixed
-seed 0, fixed world seed plan_seed=9000, strictly episode 0 (not cherry-
-picked), and records the reproduced metrics against the frozen seed-0 run.
-If reproduction does not match, the script records the mismatch honestly in
-seed0_episode0_trajectories.json instead of hiding it.
+Two seed 0 trajectory cases are supported, both reproducing the three arms
+with the exact frozen v2 training / value-head / strict planning
+configuration and recording reproduced metrics against the frozen seed-0
+run (mismatches are recorded honestly, never hidden):
+  * episode 0: fixed first episode (plan_seed=9000, world_seed=9000),
+    not cherry-picked; all three arms eat 0 pellets.
+  * episode 1: rule-selected representative case (plan_seed=9000,
+    world_seed=9001): on seed 0's 24 episodes, select the smallest episode
+    index where sadl_residual's frozen episode pellets equal the pre-fixed
+    target value 2 (the brief's median; exact unrounded nonzero median is
+    1.5, rounding half-up to 2) and all three arm counts are pairwise
+    distinct -> episode 1 (baseline=1, residual=0, sadl_residual=2).
 
 Run:
   python experiments/baseline_residual_sadl_visualization/make_figures.py
+  # rebuild only one case:
+  python experiments/baseline_residual_sadl_visualization/make_figures.py \
+      --episode 1
 """
 
 from __future__ import annotations
@@ -457,19 +468,101 @@ def write_summary_csvs(data: dict, out_dir: str) -> None:
                 w.writerow(row)
 
 
-def reproduce_planning_with_episode0_trace(model, value_head,
-                                           n_episodes=24, ep_len=64,
-                                           plan_seed=9000):
-    """Mirror latent_planning_eval.evaluate_policy and record episode 0."""
+def select_representative_episode(frozen: dict, seed: int = 0) -> dict:
+    """Apply the pre-registered deterministic representative-case rule.
+
+    Rule (fixed before reading the result): on seed 0's 24 episodes, take
+    sadl_residual's nonzero per-episode pellet rewards; use target value 2
+    (the brief records their median as 2; the exact unrounded median of the
+    8 values is 1.5, which rounds half-up to 2), and select the smallest
+    episode index where sadl_residual == 2 and all three arms' pellet counts
+    are pairwise distinct.
+    """
+    by_arm = {}
+    for arm in ARMS:
+        runs = [r for r in frozen["arms"][arm]["runs"]
+                if int(r["seed"]) == int(seed)]
+        if len(runs) != 1:
+            raise ValueError(
+                f"expected exactly one frozen run for {arm} seed {seed}")
+        by_arm[arm] = [int(x) for x in runs[0]["per_episode_pellets"]]
+    n_episodes = len(by_arm["sadl_residual"])
+    if any(len(v) != n_episodes for v in by_arm.values()):
+        raise ValueError("inconsistent per_episode_pellets lengths")
+
+    sadl = by_arm["sadl_residual"]
+    nonzero = [x for x in sadl if x != 0]
+    if not nonzero:
+        raise ValueError("sadl_residual has no nonzero episode pellets")
+    ordered = sorted(nonzero)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        median_exact = float(ordered[mid])
+    else:
+        median_exact = (ordered[mid - 1] + ordered[mid]) / 2.0
+    rounded_median = int(math.floor(median_exact + 0.5))
+    target_value = 2  # pre-registered value from the task brief
+    if target_value != rounded_median:
+        raise ValueError(
+            f"pre-registered target {target_value} != rounded median "
+            f"{rounded_median} (exact {median_exact})")
+    target_candidates = [i for i, v in enumerate(sadl)
+                         if v == target_value]
+    rule_matches = [
+        i for i in target_candidates
+        if len({by_arm[arm][i] for arm in ARMS}) == 3
+    ]
+    selected = int(rule_matches[0]) if rule_matches else None
+    return {
+        "rule_id":
+            "seed0_sadl_nonzero_median_target_and_three_arms_distinct",
+        "seed": int(seed),
+        "description": (
+            "On seed 0's 24 episodes, take sadl_residual's nonzero "
+            "episode pellet rewards, use the pre-fixed target value 2 "
+            "(the brief's recorded median; exact unrounded median of the "
+            "8 nonzero values is 1.5, rounding half-up to 2), and select "
+            "the smallest episode index where sadl_residual == 2 and "
+            "all three arm pellet counts are pairwise distinct."
+        ),
+        "source": "frozen v2 results.json, seed 0 per_episode_pellets",
+        "sadl_residual_per_episode_pellets": sadl,
+        "nonzero_sadl_residual_pellets": nonzero,
+        "nonzero_sorted": ordered,
+        "nonzero_median_exact": median_exact,
+        "nonzero_median_rounded_half_up": rounded_median,
+        "brief_recorded_median": 2,
+        "target_value": target_value,
+        "indices_with_sadl_equal_target": target_candidates,
+        "indices_with_target_and_three_arms_distinct": rule_matches,
+        "selected_episode": selected,
+        "selected_episode_pellets_by_arm": (
+            {arm: by_arm[arm][selected] for arm in ARMS}
+            if selected is not None else None
+        ),
+        "tie_break": "smallest episode index",
+        "not_cherry_picked": True,
+    }
+
+
+def reproduce_planning_with_episode_trace(model, value_head,
+                                          target_episode=0, n_episodes=24,
+                                          ep_len=64, plan_seed=9000):
+    """Mirror latent_planning_eval.evaluate_policy and record target_episode."""
+    target_episode = int(target_episode)
+    if not (0 <= target_episode < n_episodes):
+        raise ValueError(
+            f"target_episode {target_episode} out of range 0..{n_episodes-1}")
     view = lpe._PlanningModelView(model, allow_reward=False)
     pellets = []
     mean_dists = []
     actions_all = []
-    ep0 = None
+    target = None
     for ep_i in range(n_episodes):
         world = OrbyWorld(seed=plan_seed + ep_i)
         frame = world.render()
-        if ep_i == 0:
+        is_target = (ep_i == target_episode)
+        if is_target:
             init_state_vec = world.state_vector()
             init_agent = world.agent.copy()
             init_pellet = world.pellet.copy()
@@ -477,8 +570,8 @@ def reproduce_planning_with_episode0_trace(model, value_head,
             init_bvel = world.bvel.copy()
             traj = [world.agent.copy()]
             dists = [float(np.linalg.norm(world.agent - world.pellet))]
-            actions_ep0 = []
-            rewards_ep0 = []
+            target_actions = []
+            target_rewards = []
             cumulative = [0]
             eaten_positions = []
             pellet_positions = [{
@@ -499,13 +592,13 @@ def reproduce_planning_with_episode0_trace(model, value_head,
             if not (0 <= action < 5):
                 raise ValueError(f"invalid action {action}")
             actions_all.append(action)
-            pre_pellet = world.pellet.copy() if ep_i == 0 else None
+            pre_pellet = world.pellet.copy() if is_target else None
             frame, reward = world.step(action)
             eaten += int(reward > 0.5)
             dist_sum += float(np.linalg.norm(world.agent - world.pellet))
-            if ep_i == 0:
-                actions_ep0.append(action)
-                rewards_ep0.append(float(reward > 0.5))
+            if is_target:
+                target_actions.append(action)
+                target_rewards.append(float(reward > 0.5))
                 traj.append(world.agent.copy())
                 dists.append(float(np.linalg.norm(world.agent - world.pellet)))
                 cumulative.append(int(eaten))
@@ -528,10 +621,10 @@ def reproduce_planning_with_episode0_trace(model, value_head,
                     })
         pellets.append(int(eaten))
         mean_dists.append(float(dist_sum / ep_len))
-        if ep_i == 0:
-            ep0 = {
-                "episode_index": 0,
-                "world_seed": int(plan_seed),
+        if is_target:
+            target = {
+                "episode_index": target_episode,
+                "world_seed": int(plan_seed + target_episode),
                 "steps": int(ep_len),
                 "initial_state_vector": init_state_vec,
                 "initial_agent_xy": [float(init_agent[0]),
@@ -541,14 +634,14 @@ def reproduce_planning_with_episode0_trace(model, value_head,
                 "initial_balls_xy": init_balls.tolist(),
                 "initial_balls_velocity": init_bvel.tolist(),
                 "trajectory_xy": [[float(p[0]), float(p[1])] for p in traj],
-                "actions": [int(a) for a in actions_ep0],
-                "rewards": [float(r) for r in rewards_ep0],
+                "actions": [int(a) for a in target_actions],
+                "rewards": [float(r) for r in target_rewards],
                 "cumulative_pellets": [int(c) for c in cumulative],
                 "distance_to_current_pellet_px": [float(d) for d in dists],
                 "eaten_pellets": eaten_positions,
                 "pellet_positions": pellet_positions,
-                "pellets_per_episode": float(pellets[0]),
-                "mean_distance_px": float(mean_dists[0]),
+                "pellets_per_episode": float(pellets[target_episode]),
+                "mean_distance_px": float(mean_dists[target_episode]),
                 "min_distance_to_pellet_px": float(min(dists)),
                 "max_distance_to_pellet_px": float(max(dists)),
             }
@@ -561,10 +654,33 @@ def reproduce_planning_with_episode0_trace(model, value_head,
         "mean_distance_per_episode": mean_dists,
         "action_histogram": [float(x) for x in hist],
     }
-    return plan, ep0
+    return plan, target
 
 
-def reproduce_seed0_episode0(frozen: dict) -> dict:
+def reproduce_planning_with_episode0_trace(model, value_head,
+                                           n_episodes=24, ep_len=64,
+                                           plan_seed=9000):
+    """Backward-compatible wrapper for the fixed episode 0 trace."""
+    return reproduce_planning_with_episode_trace(
+        model, value_head, target_episode=0, n_episodes=n_episodes,
+        ep_len=ep_len, plan_seed=plan_seed)
+
+
+def reproduce_seed0_case(frozen: dict, target_episode: int = 0) -> dict:
+    target_episode = int(target_episode)
+    selection_rule = None
+    if target_episode == 1:
+        selection_rule = select_representative_episode(frozen, seed=0)
+        if selection_rule["selected_episode"] != 1:
+            raise ValueError(
+                "pre-registered rule did not select episode 1: "
+                f"{selection_rule['selected_episode']}")
+    elif target_episode != 0:
+        raise ValueError(f"unsupported target_episode {target_episode}")
+
+    ep_label = f"episode{target_episode}"
+    plan_seed = 9000
+    world_seed = int(plan_seed + target_episode)
     print("collecting fixed training/heldout data ...", flush=True)
     train_data = collect_episodes(64, 32, seed=12345)
     heldout = collect_episodes(16, 32, seed=54321)
@@ -572,8 +688,8 @@ def reproduce_seed0_episode0(frozen: dict) -> dict:
     init_vectors = []
     for arm in ARMS:
         kwargs = v2.TRIAL_ARMS[arm]
-        print(f"--- reproducing seed 0 / episode 0: {arm} {kwargs} ---",
-              flush=True)
+        print(f"--- reproducing seed 0 / episode {target_episode}: "
+              f"{arm} {kwargs} ---", flush=True)
         t0 = time.time()
         hist = []
         model = train_on_data(
@@ -593,8 +709,9 @@ def reproduce_seed0_episode0(frozen: dict) -> dict:
         pred_norm = float(diag["pred_mse_1step"]
                           / diag["copy_latent_mse_1step"])
         t_plan0 = time.time()
-        plan, ep0 = reproduce_planning_with_episode0_trace(
-            model, value_head, n_episodes=24, ep_len=64, plan_seed=9000)
+        plan, target_trace = reproduce_planning_with_episode_trace(
+            model, value_head, target_episode=target_episode,
+            n_episodes=24, ep_len=64, plan_seed=plan_seed)
         t_plan = time.time() - t_plan0
 
         frozen_run = [r for r in frozen["arms"][arm]["runs"]
@@ -623,12 +740,14 @@ def reproduce_seed0_episode0(frozen: dict) -> dict:
                 "latent_value_cem_mean_distance_px",
                 plan["mean_distance_px"],
                 fz_metrics["latent_value_cem_mean_distance_px"]),
-            "episode0_pellets_per_episode": metric_check(
-                "episode0_pellets_per_episode", plan[
-                    "per_episode_pellets"][0], fz_pe[0]),
-            "episode0_mean_distance_px": metric_check(
-                "episode0_mean_distance_px",
-                plan["mean_distance_per_episode"][0], fz_md[0]),
+            f"{ep_label}_pellets_per_episode": metric_check(
+                f"{ep_label}_pellets_per_episode",
+                plan["per_episode_pellets"][target_episode],
+                fz_pe[target_episode]),
+            f"{ep_label}_mean_distance_px": metric_check(
+                f"{ep_label}_mean_distance_px",
+                plan["mean_distance_per_episode"][target_episode],
+                fz_md[target_episode]),
             "value_head_final_mse": metric_check(
                 "value_head_final_mse", v_info["final_mse"],
                 frozen_run["value_head_train"]["final_mse"]),
@@ -664,16 +783,16 @@ def reproduce_seed0_episode0(frozen: dict) -> dict:
         }
         arms_out[arm] = {
             "train_kwargs": kwargs,
-            "episode0": ep0,
+            ep_label: target_trace,
             "verification_against_frozen_seed0": ver,
         }
-        init_vectors.append(ep0["initial_state_vector"])
+        init_vectors.append(target_trace["initial_state_vector"])
         print(
             f"  {arm}: pred_norm={pred_norm:.10f} "
             f"pellets={plan['pellets_per_episode']:.10f} "
             f"dist={plan['mean_distance_px']:.10f} "
-            f"ep0_pellets={ep0['pellets_per_episode']:.1f} "
-            f"ep0_dist={ep0['mean_distance_px']:.6f} "
+            f"{ep_label}_pellets={target_trace['pellets_per_episode']:.1f} "
+            f"{ep_label}_dist={target_trace['mean_distance_px']:.6f} "
             f"all_match={ver['all_match']} "
             f"(train {t_train:.1f}s, plan {t_plan:.2f}s)",
             flush=True)
@@ -683,9 +802,17 @@ def reproduce_seed0_episode0(frozen: dict) -> dict:
     # Also verify exact agent/pellet/balls coordinates match across arms.
     for key in ("initial_agent_xy", "initial_pellet_xy",
                 "initial_balls_xy", "initial_balls_velocity"):
-        vals = [arms_out[a]["episode0"][key] for a in ARMS]
+        vals = [arms_out[a][ep_label][key] for a in ARMS]
         identical = identical and all(v == vals[0] for v in vals[1:])
-    return {
+    if target_episode == 0:
+        selection_text = ("fixed seed 0 / episode 0 / plan_seed=9000, "
+                          "not cherry-picked")
+    else:
+        selection_text = (
+            "rule-selected seed 0 / episode 1 / plan_seed=9000, "
+            "pre-fixed rule: smallest episode index where sadl_residual "
+            "== 2 and three arms are pairwise distinct; not cherry-picked")
+    result = {
         "source": {
             "frozen_results_path": FROZEN_REL,
             "frozen_results_sha256": FROZEN_SHA256,
@@ -696,9 +823,9 @@ def reproduce_seed0_episode0(frozen: dict) -> dict:
         },
         "setup": {
             "seed": 0,
-            "episode": 0,
-            "plan_seed": 9000,
-            "world_seed": 9000,
+            "episode": target_episode,
+            "plan_seed": plan_seed,
+            "world_seed": world_seed,
             "episode_length": 64,
             "planner": "latent_value_cem",
             "strict_view": "encode + nets['pred'] only",
@@ -714,22 +841,51 @@ def reproduce_seed0_episode0(frozen: dict) -> dict:
             "arm_colors": ARM_COLORS,
             "training_config": "identical to frozen v2 (seeds 0-9 config; "
                               "seed=0 run reproduced)",
-            "selection": "fixed seed 0 / episode 0 / plan_seed=9000, "
-                         "not cherry-picked",
+            "selection": selection_text,
             "reproduction_tolerance": MATCH_TOL,
         },
         "initial_state_identical_across_arms": bool(identical),
         "initial_state_vector": first,
         "arms": arms_out,
     }
+    if target_episode == 1:
+        result["selection_rule"] = selection_rule
+    return result
 
 
-def write_trajectory_json_and_csv(traj_data: dict, out_dir: str) -> None:
-    with open(os.path.join(out_dir, "seed0_episode0_trajectories.json"),
+def reproduce_seed0_episode0(frozen: dict) -> dict:
+    """Backward-compatible wrapper for the fixed episode 0 reproduction."""
+    return reproduce_seed0_case(frozen, target_episode=0)
+
+
+def trajectory_artifact_paths(episode_index: int) -> dict:
+    """Return the standardized artifact filenames for a seed-0 case."""
+    episode_index = int(episode_index)
+    if episode_index == 0:
+        return {
+            "json": "seed0_episode0_trajectories.json",
+            "csv": "seed0_trajectory_points.csv",
+            "png": "seed0_episode0_trajectories.png",
+        }
+    return {
+        "json": f"seed0_episode{episode_index}_trajectories.json",
+        "csv": f"seed0_episode{episode_index}_trajectory_points.csv",
+        "png": f"seed0_episode{episode_index}_trajectories.png",
+    }
+
+
+def write_trajectory_json_and_csv(traj_data: dict, out_dir: str,
+                                  episode_index: int | None = None) -> None:
+    if episode_index is None:
+        episode_index = int(traj_data["setup"]["episode"])
+    episode_index = int(episode_index)
+    ep_key = f"episode{episode_index}"
+    names = trajectory_artifact_paths(episode_index)
+    with open(os.path.join(out_dir, names["json"]),
               "w", encoding="utf-8") as f:
         json.dump(traj_data, f, indent=2, ensure_ascii=False)
 
-    path = os.path.join(out_dir, "seed0_trajectory_points.csv")
+    path = os.path.join(out_dir, names["csv"])
     with open(path, "w", encoding="utf-8", newline="") as f:
         fields = [
             "arm", "step", "x", "y", "action_to_reach", "reward_on_reach",
@@ -738,12 +894,12 @@ def write_trajectory_json_and_csv(traj_data: dict, out_dir: str) -> None:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         for arm in ARMS:
-            ep0 = traj_data["arms"][arm]["episode0"]
-            xy = ep0["trajectory_xy"]
-            actions = ep0["actions"]
-            rewards = ep0["rewards"]
-            cum = ep0["cumulative_pellets"]
-            dist = ep0["distance_to_current_pellet_px"]
+            ep = traj_data["arms"][arm][ep_key]
+            xy = ep["trajectory_xy"]
+            actions = ep["actions"]
+            rewards = ep["rewards"]
+            cum = ep["cumulative_pellets"]
+            dist = ep["distance_to_current_pellet_px"]
             for step, (x, y) in enumerate(xy):
                 w.writerow({
                     "arm": arm,
@@ -831,7 +987,16 @@ def make_summary_figure(data: dict, out_path: str) -> None:
     plt.close(fig)
 
 
-def make_trajectory_figure(traj_data: dict, out_path: str) -> None:
+def make_trajectory_figure(traj_data: dict, out_path: str,
+                           episode_index: int | None = None) -> None:
+    if episode_index is None:
+        episode_index = int(traj_data["setup"]["episode"])
+    episode_index = int(episode_index)
+    ep_key = f"episode{episode_index}"
+    plan_seed = int(traj_data["setup"]["plan_seed"])
+    world_seed = int(traj_data["setup"]["world_seed"])
+    ep_len = int(traj_data["setup"]["episode_length"])
+
     fig = plt.figure(figsize=(15.2, 9.4), dpi=200)
     gs = fig.add_gridspec(
         2, 3, height_ratios=[3.55, 1.25], hspace=0.34, wspace=0.16,
@@ -840,14 +1005,14 @@ def make_trajectory_figure(traj_data: dict, out_path: str) -> None:
     ax_cum = fig.add_subplot(gs[1, :])
 
     for ax, arm in zip(axes, ARMS):
-        ep0 = traj_data["arms"][arm]["episode0"]
+        ep = traj_data["arms"][arm][ep_key]
         color = ARM_COLORS[arm]
-        xy = np.asarray(ep0["trajectory_xy"], dtype=float)
+        xy = np.asarray(ep["trajectory_xy"], dtype=float)
         ax.set_facecolor("#FCFCFC")
         ax.grid(True, color="#E7E7E7", linewidth=0.6, zorder=0)
         ax.set_axisbelow(True)
         # eat-radius circle around each pellet position
-        for rec in ep0["pellet_positions"]:
+        for rec in ep["pellet_positions"]:
             ax.add_patch(Circle(
                 (rec["x"], rec["y"]), 4.5, fill=False, edgecolor="#8A8A8A",
                 linestyle=(0, (3, 2)), linewidth=0.85, zorder=1))
@@ -859,16 +1024,25 @@ def make_trajectory_figure(traj_data: dict, out_path: str) -> None:
             xy[8::8, 0], xy[8::8, 1], s=9, color=color, alpha=0.55,
             zorder=4, linewidths=0)
         # Pellet positions, eaten pellets, start and end.
-        for rec in ep0["pellet_positions"]:
+        for rec in ep["pellet_positions"]:
             ax.scatter(
                 [rec["x"]], [rec["y"]], s=115, marker="o",
                 facecolor="#F0E442", edgecolor="#222222", linewidths=1.15,
                 zorder=8)
-        for rec in ep0["eaten_pellets"]:
+        for rec in ep["eaten_pellets"]:
             ax.scatter(
                 [rec["x"]], [rec["y"]], s=135, marker="X",
                 color="#D55E00", edgecolor="#222222", linewidths=0.7,
                 zorder=9)
+            if episode_index != 0:
+                ax.annotate(
+                    f"eaten step {rec['step']}",
+                    xy=(rec["x"], rec["y"]), xytext=(5, -9),
+                    textcoords="offset points", fontsize=6.6,
+                    color="#8A2A00", zorder=12,
+                    bbox={"boxstyle": "round,pad=0.14",
+                          "facecolor": "white", "edgecolor": "none",
+                          "alpha": 0.78})
         x0, y0 = xy[0]
         x1, y1 = xy[-1]
         ax.scatter(
@@ -893,22 +1067,23 @@ def make_trajectory_figure(traj_data: dict, out_path: str) -> None:
         for side in ("top", "right", "left", "bottom"):
             ax.spines[side].set_color("#666666")
             ax.spines[side].set_linewidth(0.8)
-        eaten_n = len(ep0["eaten_pellets"])
-        pellets_ep = ep0["pellets_per_episode"]
+        eaten_n = len(ep["eaten_pellets"])
+        pellets_ep = ep["pellets_per_episode"]
         ax.set_title(
             f"{arm}  |  pellets/episode ↑ = {pellets_ep:.3f}",
             fontsize=10.5, fontweight="bold", pad=21)
         ax.text(
             0.5, 1.015,
-            f"ep0 mean dist ↓ {ep0['mean_distance_px']:.2f} px | "
-            f"min dist {ep0['min_distance_to_pellet_px']:.2f} px | "
+            f"ep{episode_index} mean dist ↓ {ep['mean_distance_px']:.2f} px | "
+            f"min dist {ep['min_distance_to_pellet_px']:.2f} px | "
             f"eaten {eaten_n}",
             transform=ax.transAxes, ha="center", va="bottom", fontsize=8,
             color="#555555")
         if eaten_n == 0:
             ax.text(
                 0.5, 0.025,
-                "No pellet eaten in ep0 (initial pellet uneaten)",
+                f"No pellet eaten in ep{episode_index} "
+                "(initial pellet uneaten)",
                 transform=ax.transAxes, ha="center", va="bottom",
                 fontsize=7.8, color="#555555",
                 bbox={"boxstyle": "round,pad=0.25", "facecolor": "white",
@@ -920,7 +1095,8 @@ def make_trajectory_figure(traj_data: dict, out_path: str) -> None:
         Line2D([0], [0], marker="*", color="none", markerfacecolor="#888888",
                markeredgecolor="black", markersize=12, label="agent start"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor="#888888",
-               markeredgecolor="black", markersize=7, label="agent end (step 64)"),
+               markeredgecolor="black", markersize=7,
+               label=f"agent end (step {ep_len})"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor="#F0E442",
                markeredgecolor="black", markersize=9, label="pellet position"),
         Line2D([0], [0], marker="X", color="none", markerfacecolor="#D55E00",
@@ -934,34 +1110,46 @@ def make_trajectory_figure(traj_data: dict, out_path: str) -> None:
         columnspacing=1.2)
 
     # Cumulative pellets curve (0-64 steps).
+    all_zero = all(
+        traj_data["arms"][arm][ep_key]["pellets_per_episode"] == 0
+        for arm in ARMS)
     for arm in ARMS:
-        ep0 = traj_data["arms"][arm]["episode0"]
-        cum = ep0["cumulative_pellets"]
+        ep = traj_data["arms"][arm][ep_key]
+        cum = ep["cumulative_pellets"]
         ax_cum.plot(
             np.arange(len(cum)), cum, color=ARM_COLORS[arm], linewidth=2.2,
             linestyle=ARM_DASHES[arm], label=arm, zorder=3)
+        if not all_zero:
+            jumps = [i for i in range(1, len(cum))
+                     if int(cum[i]) > int(cum[i - 1])]
+            if jumps:
+                ax_cum.scatter(
+                    jumps, [cum[i] for i in jumps], s=42,
+                    color=ARM_COLORS[arm], edgecolor="#222222",
+                    linewidths=0.6, zorder=5)
     ax_cum.set_xlim(0, 64)
     ax_cum.set_xticks(np.arange(0, 65, 8))
-    all_zero = all(
-        traj_data["arms"][arm]["episode0"]["pellets_per_episode"] == 0
-        for arm in ARMS)
     if all_zero:
         ax_cum.set_ylim(-0.15, 1.15)
         ax_cum.set_yticks([0, 1])
         ax_cum.text(
             32, 0.56,
             "All three arms overlap at 0 cumulative pellets: "
-            "episode 0 has 0 pellets eaten in every arm.",
+            f"episode {episode_index} has 0 pellets eaten in every arm.",
             ha="center", va="center", fontsize=8.6, color="#444444",
             bbox={"boxstyle": "round,pad=0.35", "facecolor": "white",
                   "edgecolor": "#DDDDDD", "alpha": 0.95})
     else:
-        ax_cum.set_ylim(bottom=0)
+        max_cum = max(
+            int(traj_data["arms"][arm][ep_key]["cumulative_pellets"][-1])
+            for arm in ARMS)
+        ax_cum.set_ylim(-0.15, max(1.0, max_cum + 0.35))
+        ax_cum.set_yticks(np.arange(0, max(1, max_cum) + 1))
     ax_cum.set_xlabel("step", fontsize=9)
     ax_cum.set_ylabel("cumulative pellets ↑", fontsize=9)
     ax_cum.set_title(
-        "Cumulative pellets over 0–64 steps (seed 0 / episode 0, "
-        "plan_seed=9000)", fontsize=10, pad=6)
+        f"Cumulative pellets over 0–64 steps (seed 0 / episode "
+        f"{episode_index}, plan_seed={plan_seed})", fontsize=10, pad=6)
     ax_cum.legend(
         loc="upper left", bbox_to_anchor=(0.006, 0.985), ncol=3,
         frameon=True, framealpha=0.92, edgecolor="#DDDDDD", fontsize=8)
@@ -970,14 +1158,21 @@ def make_trajectory_figure(traj_data: dict, out_path: str) -> None:
     ax_cum.spines["left"].set_visible(True)
     ax_cum.spines["bottom"].set_visible(True)
 
+    if episode_index == 0:
+        case_title = ("Seed 0 / Episode 0 trajectories — fixed case "
+                      "(not cherry-picked), identical initial world for "
+                      "all three arms")
+    else:
+        case_title = (f"Seed 0 / Episode {episode_index} trajectories — "
+                      "rule-selected representative case, identical "
+                      "initial world for all three arms")
     fig.suptitle(
-        "Seed 0 / Episode 0 trajectories — fixed case (not cherry-picked), "
-        "identical initial world for all three arms",
+        case_title,
         fontsize=13.8, fontweight="bold", y=0.985)
     fig.text(
         0.5, 0.945,
-        "64 steps; world seed = plan_seed + episode = 9000; strict "
-        "latent_value_cem (horizon=4, samples=64, elite=16, iters=3); "
+        f"{ep_len} steps; world seed = plan_seed + episode = {world_seed}; "
+        "strict latent_value_cem (horizon=4, samples=64, elite=16, iters=3); "
         "y-axis increases downward as in the 32×32 world canvas.",
         ha="center", fontsize=8.5, color="#555555")
     # Verification footer.
@@ -1005,8 +1200,12 @@ def main(argv=None) -> int:
     parser.add_argument("--out-dir", default=SCRIPT_DIR)
     parser.add_argument(
         "--skip-reproduce", action="store_true",
-        help="only rebuild the 10-seed summary tables/figure from frozen "
-             "results.json (trajectory files then require existing JSON)")
+        help="only rebuild the 10-seed summary tables/figure and trajectory "
+             "figures from existing trajectory JSON(s); no retraining")
+    parser.add_argument(
+        "--episode", choices=["0", "1", "all"], default="all",
+        help="seed-0 trajectory case(s) to build: fixed episode 0, "
+             "rule-selected representative episode 1, or all (default)")
     args = parser.parse_args(argv)
 
     out_dir = os.path.abspath(args.out_dir)
@@ -1027,22 +1226,28 @@ def main(argv=None) -> int:
               "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
     write_summary_csvs(data, out_dir)
-
-    traj_path = os.path.join(out_dir, "seed0_episode0_trajectories.json")
-    if args.skip_reproduce:
-        if not os.path.exists(traj_path):
-            raise SystemExit(
-                "--skip-reproduce needs existing seed0_episode0_trajectories.json")
-        with open(traj_path, "r", encoding="utf-8") as f:
-            traj_data = json.load(f)
-    else:
-        traj_data = reproduce_seed0_episode0(frozen)
-        write_trajectory_json_and_csv(traj_data, out_dir)
-
     make_summary_figure(
         data, os.path.join(out_dir, "three_arm_10seed_summary.png"))
-    make_trajectory_figure(
-        traj_data, os.path.join(out_dir, "seed0_episode0_trajectories.png"))
+
+    targets = [0, 1] if args.episode == "all" else [int(args.episode)]
+    traj_by_episode = {}
+    for target in targets:
+        names = trajectory_artifact_paths(target)
+        traj_path = os.path.join(out_dir, names["json"])
+        if args.skip_reproduce:
+            if not os.path.exists(traj_path):
+                raise SystemExit(
+                    f"--skip-reproduce needs existing {names['json']}")
+            with open(traj_path, "r", encoding="utf-8") as f:
+                traj_data = json.load(f)
+        else:
+            traj_data = reproduce_seed0_case(frozen, target_episode=target)
+            write_trajectory_json_and_csv(traj_data, out_dir,
+                                          episode_index=target)
+        traj_by_episode[target] = traj_data
+        make_trajectory_figure(
+            traj_data, os.path.join(out_dir, names["png"]),
+            episode_index=target)
 
     print("\n=== 10-seed core summary (mean +/- sample std) ===")
     for m in CORE_METRICS:
@@ -1062,19 +1267,33 @@ def main(argv=None) -> int:
                   f"improvement={x['improvement_direction_diff']:+.6f} "
                   f"seeds +{x['improved_seeds']}/-{x['worsened_seeds']}/"
                   f"={x['tied_seeds']}")
-    print("\n=== seed 0 / episode 0 reproduction checks ===")
-    for arm in ARMS:
-        ep0 = traj_data["arms"][arm]["episode0"]
-        ver = traj_data["arms"][arm]["verification_against_frozen_seed0"]
-        print(f"{arm}: pellets_ep0={ep0['pellets_per_episode']} "
-              f"mean_distance_ep0={ep0['mean_distance_px']:.10f} "
-              f"eaten_positions={len(ep0['eaten_pellets'])} "
-              f"all_match={ver['all_match']} "
-              f"pred_norm_diff={ver['pred_norm_mse']['abs_diff']:.3g} "
-              f"per_episode_max_diff="
-              f"{ver['per_episode_pellets_max_abs_diff']:.3g}")
-    print("initial_state_identical_across_arms:",
-          traj_data["initial_state_identical_across_arms"])
+    for target in sorted(traj_by_episode):
+        traj_data = traj_by_episode[target]
+        ep_key = f"episode{target}"
+        print(f"\n=== seed 0 / episode {target} reproduction checks ===")
+        if target == 1:
+            rule = traj_data["selection_rule"]
+            print("selection rule: nonzero sadl_residual =",
+                  rule["nonzero_sadl_residual_pellets"],
+                  "exact median =", rule["nonzero_median_exact"],
+                  "rounded/target =", rule["target_value"],
+                  "indices sadl==target =",
+                  rule["indices_with_sadl_equal_target"],
+                  "selected episode =", rule["selected_episode"],
+                  "pellets by arm =",
+                  rule["selected_episode_pellets_by_arm"])
+        for arm in ARMS:
+            ep = traj_data["arms"][arm][ep_key]
+            ver = traj_data["arms"][arm]["verification_against_frozen_seed0"]
+            print(f"{arm}: pellets_ep{target}={ep['pellets_per_episode']} "
+                  f"mean_distance_ep{target}={ep['mean_distance_px']:.10f} "
+                  f"eaten_positions={len(ep['eaten_pellets'])} "
+                  f"all_match={ver['all_match']} "
+                  f"pred_norm_diff={ver['pred_norm_mse']['abs_diff']:.3g} "
+                  f"per_episode_max_diff="
+                  f"{ver['per_episode_pellets_max_abs_diff']:.3g}")
+        print("initial_state_identical_across_arms:",
+              traj_data["initial_state_identical_across_arms"])
     print("\nwrote outputs to", out_dir)
     return 0
 
