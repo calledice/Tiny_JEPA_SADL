@@ -1,0 +1,26 @@
+experiment=sadl_action_swap_compare mode=formal seeds=[142, 143, 144] protocol_sha=5457498e5cc2ebef script_sha=53caf4c7762d0c03
+integrity_before_ok=True frozen=90 prior=48
+data_ready: train=(64, 33, 32, 32) heldout=(16, 33, 32, 32) data_s=0.194
+[residual::value_only_h256 seed=142] pellets=0.4167 dist=16.4647 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=3.509
+[residual::reward_plus_value_h64 seed=142] pellets=0.2500 dist=15.3043 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=2.769
+[model residual seed=142] params=219461 reward_params=2497 train_s=8.769 value_h64_s=0.572 value_h256_s=2.802 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 model_s=18.515
+[residual_action_swap::value_only_h256 seed=142] pellets=0.2500 dist=16.1057 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=3.492
+[residual_action_swap::reward_plus_value_h64 seed=142] pellets=0.2083 dist=16.5248 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=2.515
+[model residual_action_swap seed=142] params=219461 reward_params=2497 train_s=9.401 value_h64_s=0.524 value_h256_s=2.537 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 model_s=18.577
+[residual::value_only_h256 seed=143] pellets=0.5000 dist=16.4375 pred_norm=1.02146 swap_gap=0.003725 action_explained=0.00943 plan_s=3.521
+[residual::reward_plus_value_h64 seed=143] pellets=0.4583 dist=14.3743 pred_norm=1.02146 swap_gap=0.003725 action_explained=0.00943 plan_s=2.647
+[model residual seed=143] params=219461 reward_params=2497 train_s=8.137 value_h64_s=0.564 value_h256_s=2.735 pred_norm=1.02146 swap_gap=0.003725 action_explained=0.00943 model_s=17.702
+[residual_action_swap::value_only_h256 seed=143] pellets=0.3333 dist=16.9513 pred_norm=1.51294 swap_gap=0.035231 action_explained=0.01218 plan_s=3.451
+[residual_action_swap::reward_plus_value_h64 seed=143] pellets=0.4167 dist=15.1817 pred_norm=1.51294 swap_gap=0.035231 action_explained=0.01218 plan_s=2.756
+[model residual_action_swap seed=143] params=219461 reward_params=2497 train_s=8.897 value_h64_s=0.564 value_h256_s=2.730 pred_norm=1.51294 swap_gap=0.035231 action_explained=0.01218 model_s=18.487
+[residual::value_only_h256 seed=144] pellets=0.2083 dist=16.3368 pred_norm=1.04261 swap_gap=0.002858 action_explained=0.00616 plan_s=3.481
+[residual::reward_plus_value_h64 seed=144] pellets=0.1667 dist=17.2938 pred_norm=1.04261 swap_gap=0.002858 action_explained=0.00616 plan_s=2.705
+[model residual seed=144] params=219461 reward_params=2497 train_s=8.206 value_h64_s=0.523 value_h256_s=2.594 pred_norm=1.04261 swap_gap=0.002858 action_explained=0.00616 model_s=17.594
+[residual_action_swap::value_only_h256 seed=144] pellets=0.2917 dist=16.6554 pred_norm=1.44901 swap_gap=0.038139 action_explained=0.00660 plan_s=3.475
+[residual_action_swap::reward_plus_value_h64 seed=144] pellets=0.6667 dist=13.8232 pred_norm=1.44901 swap_gap=0.038139 action_explained=0.00660 plan_s=2.827
+[model residual_action_swap seed=144] params=219461 reward_params=2497 train_s=9.110 value_h64_s=0.585 value_h256_s=2.492 pred_norm=1.44901 swap_gap=0.038139 action_explained=0.00660 model_s=18.583
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_action_swap_compare\results.json
+mode=formal completed=12/12 wall_s=109.836133 exceeded=False complete=True aborted=None
+integrity_after_ok=True frozen=90 prior=48
+DECISION verdict=PREDICTOR_ACTION_SWAP_IMPROVES_MEAN_PLANNING primary=reward_plus_value_h64 A=0.29166666666666663 B=0.4305555555555555 B_minus_A=0.1388888888888889 secondary=value_only_h256 secondary_B_minus_A=-0.08333333333333331 secondary_descriptive=VALUE_ONLY_ACTION_SWAP_MEAN_NOT_BETTER
+predictor action objective improves mean pellets/episode under reward_plus_value_h64 (B > A)

@@ -1,0 +1,13 @@
+experiment=sadl_action_swap_compare mode=healthcheck seeds=[142] protocol_sha=5457498e5cc2ebef script_sha=53caf4c7762d0c03
+integrity_before_ok=True frozen=90 prior=48
+data_ready: train=(64, 33, 32, 32) heldout=(16, 33, 32, 32) data_s=0.187
+[residual::value_only_h256 seed=142] pellets=0.4167 dist=16.4647 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=3.579
+[residual::reward_plus_value_h64 seed=142] pellets=0.2500 dist=15.3043 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 plan_s=2.911
+[model residual seed=142] params=219461 reward_params=2497 train_s=8.758 value_h64_s=0.542 value_h256_s=2.702 pred_norm=0.98500 swap_gap=0.003259 action_explained=0.00442 model_s=18.590
+[residual_action_swap::value_only_h256 seed=142] pellets=0.2500 dist=16.1057 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=3.504
+[residual_action_swap::reward_plus_value_h64 seed=142] pellets=0.2083 dist=16.5248 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 plan_s=2.793
+[model residual_action_swap seed=142] params=219461 reward_params=2497 train_s=9.910 value_h64_s=0.594 value_h256_s=2.624 pred_norm=1.45362 swap_gap=0.043327 action_explained=0.00569 model_s=19.522
+[healthcheck] passed=True checks=31/31 errors=[]
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_action_swap_compare\healthcheck.json
+mode=healthcheck completed=4/4 wall_s=38.481338 exceeded=False complete=True aborted=None
+integrity_after_ok=True frozen=90 prior=48

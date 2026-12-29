@@ -994,6 +994,58 @@ tables `summary_table.csv` / `oracle_dynamics_contrasts.csv` /
 `experiments/sadl_predictor_oracle_decomp/report.md`. Stage-1/Stage-2 frozen
 results unchanged.
 
+### Seeds 142–144 Stage 4 predictor action-swap intervention (user-requested; **`PREDICTOR_ACTION_SWAP_IMPROVES_MEAN_PLANNING`** on primary scorer, secondary scorer opposite)
+
+Pre-registered before running (`16decb5`; healthcheck bug fixes disclosed in
+protocol §12, commits `66d15ec` / `1d46f1f`): protocol
+`experiments/sadl_action_swap_compare/protocol.md` (sha256 `5457498e...`),
+script `examples/sadl_action_swap_compare.py` (sha256 `53caf4c7...`), summary
+script pre-registered `bad79...` → post-run figure-only layout fix `ec6617c0...`
+(protocol/script/raw JSON/healthcheck unchanged; disclosed in report).
+Fixed world-model base: Stage-1 `original` residual (64 train episodes / 2048
+transitions, default 219,461 params, `pred_residual=True`, `rollout_steps=0`,
+no SADL, 600 steps, batch 128). Two arms only: A `residual` (no action_swap)
+and B `residual_action_swap` (`pred_action_swap=True`,
+`action_swap_weight=0.5`, `action_swap_tau=1.0`), all other parameters equal.
+Each trained world model read out with both `value_only_h256` (secondary) and
+`reward_plus_value_h64` (primary, β=1.0), same CEM settings (24 episodes ×
+64 steps, horizon 4, 64 samples, 16 elites, 3 iterations, γ=1.0, sum scoring).
+6 world models + 12 planning runs complete (wall `109.836 s`; cap 1200 s).
+Health check seed 142: 31/31 checks passed, wall `38.481 s`; parity exact
+(`613` numeric fields, max diff `0.0`); old frozen results unchanged (90
+frozen entries + 48 historical hashes).
+
+| Scorer (n=3, mean ± std) | A `residual` `pellets/episode ↑` | B `residual_action_swap` `pellets/episode ↑` | B − A ↑ | A `mean_distance_px ↓` | B `mean_distance_px ↓` | B − A ↓ |
+|---|---:|---:|---:|---:|---:|---:|
+| `reward_plus_value_h64` (**primary**) | 0.2917 ± 0.1502 | **0.4306 ± 0.2295** | **+0.1389** | 15.6574 | 15.1766 | −0.4809 |
+| `value_only_h256` (secondary) | 0.3750 ± 0.1502 | 0.2917 ± 0.0417 | −0.0833 | 16.4130 | 16.5708 | +0.1578 |
+
+**Pre-registered primary verdict**: `PREDICTOR_ACTION_SWAP_IMPROVES_MEAN_PLANNING`
+(B > A on mean `reward_plus_value_h64` `pellets/episode ↑`; sole criterion, no
+0.75 floor, no p-value, no per-seed gate). Per-seed B − A on primary:
+`[−0.0417, −0.0417, +0.5000]` (seed 144 only; small 3-seed sample, mixed
+signs). Secondary descriptive verdict: `VALUE_ONLY_ACTION_SWAP_MEAN_NOT_BETTER`
+(does not enter the decision). Predictor diagnostics moved as intended:
+`action_swap_gap ↑` 0.00328 → 0.03890, `action_explained_latent_variance_fraction ↑`
+0.00667 → 0.00816, `predictor_action_to_state_variance_ratio ↑` 0.00328 →
+0.03229 (≈9.9× / 11.9× swap gap), but `pred_norm_mse ↓` worsened 1.0164 →
+1.4719 (3/3 seeds) and reward-head diagnostics also worsened (e.g.
+`reward_head_corr ↑` 0.3186 → 0.2374, 3/3 seeds); effective ranks rose
+(`z_effective_rank ↔` 2.06 → 2.54, `h_effective_rank ↔` 3.00 → 4.12). Value
+imagined-1 corr `↑`: h256 0.3688 → 0.2728, h64 0.3171 → 0.2742. No oracle
+dynamics used. Failed healthcheck attempts preserved under
+`experiments/sadl_action_swap_compare/attempts/` (`healthcheck_attempt1_keyerror`,
+`healthcheck_attempt2_reward_key_check`). Raw results:
+`experiments/sadl_action_swap_compare/results.json` (sha256 `32d15cf4...`),
+log `run.log`, figure `action_swap_planning_summary.png`, tables
+`summary_table.csv` / `action_swap_contrasts.csv` / `per_seed_metrics.csv` /
+`model_diagnostics.csv`, health check `healthcheck.json` + parity
+`healthcheck_parity.json`, report
+`experiments/sadl_action_swap_compare/report.md`, tests
+`tests/test_sadl_action_swap_compare.py` and
+`tests/test_sadl_action_swap_compare_artifacts.py`. Stage-1/2/3 frozen results
+unchanged.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

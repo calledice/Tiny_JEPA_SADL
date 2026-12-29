@@ -613,6 +613,7 @@ def make_figure(res):
     fig, axes = plt.subplots(2, 2, figsize=(13.2, 9.0))
 
     def grouped_bar(ax, key, ylabel, title, fmt, is_metric=False):
+        top = 0.0
         for j, arm in enumerate(ARM_ORDER):
             means, stds = [], []
             for oid in SCORER_ORDER:
@@ -626,6 +627,7 @@ def make_figure(res):
                 means.append(st["mean"])
                 stds.append(st["std"])
                 vals = st["values"]
+                top = max(top, max(vals), st["mean"] + st["std"])
                 ax.scatter(
                     np.full(len(vals), x[SCORER_ORDER.index(oid)]
                            + (j - 0.5) * width),
@@ -633,15 +635,10 @@ def make_figure(res):
             ax.bar(x + (j - 0.5) * width, means, width, yerr=stds,
                    capsize=4, label=labels[arm], color=colors[arm],
                    alpha=0.85)
-            for xi, m in zip(x + (j - 0.5) * width, means):
-                if fmt == "int":
-                    ax.text(xi, m + max(0.05, 0.02 * max(means)),
-                            f"{m:.4f}", ha="center", va="bottom",
-                            fontsize=8)
-                else:
-                    ax.text(xi, m + max(0.01, 0.015 * max(means)),
-                            f"{m:.4f}", ha="center", va="bottom",
-                            fontsize=8)
+            for xi, m, sd in zip(
+                    x + (j - 0.5) * width, means, stds):
+                ax.text(xi, m + sd + 0.035 * top, f"{m:.4f}",
+                        ha="center", va="bottom", fontsize=8)
         ax.set_xticks(x)
         xt = []
         for oid in SCORER_ORDER:
@@ -654,8 +651,8 @@ def make_figure(res):
         ax.set_xticklabels(xt, fontsize=8)
         ax.set_ylabel(ylabel)
         ax.set_title(title, fontsize=10)
+        ax.set_ylim(0.0, top * 1.38 if top > 0 else 1.0)
         ax.grid(axis="y", alpha=0.25)
-        ax.legend(fontsize=8, loc="upper right")
 
     grouped_bar(
         axes[0, 0], asw.METRIC_PLAN,
@@ -682,17 +679,20 @@ def make_figure(res):
         "mean ± sample std over seeds 142-144",
         "float", is_metric=False)
 
+    handles, leg_labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, leg_labels, loc="upper center",
+               bbox_to_anchor=(0.5, 0.925), ncol=2, fontsize=8)
     fig.suptitle(
         "Stage-4 minimal predictor action-swap intervention "
         "(seeds 142-144) — both arms learned/deployable, no oracle\n"
         f"PRIMARY ({asw.PRIMARY_OPTION}, pellets ↑): "
         f"B-A = {dec['action_swap_minus_residual_mean']:+.4f}  |  "
-        f"verdict: {dec['verdict']}  |  "
+        f"verdict: {dec['verdict']}\n"
         f"secondary ({asw.SECONDARY_OPTION}, descriptive): "
         f"B-A = {dec['secondary_action_swap_minus_residual_mean']:+.4f} "
         f"({dec['secondary_descriptive']})",
-        fontsize=10)
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+        fontsize=9.5, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.88))
     fig.savefig(FIGURE, dpi=150)
     plt.close(fig)
 

@@ -1,0 +1,31 @@
+{
+ "healthcheck_file": "experiments/sadl_action_swap_compare/healthcheck.json",
+ "healthcheck_sha256": "0684adbb1c9baaec5213850ee62b638960a1c4ac02bdd540f33dbb07ae01172c",
+ "formal_file": "experiments/sadl_action_swap_compare/results.json",
+ "formal_sha256": "32d15cf42c0f1ea0fbc50ba96443fa3934db92984ae6b498541704fc15d7c67d",
+ "seed": 142,
+ "arms_compared": [
+  "residual",
+  "residual_action_swap"
+ ],
+ "cells_compared": [
+  "residual::value_only_h256",
+  "residual::reward_plus_value_h64",
+  "residual_action_swap::value_only_h256",
+  "residual_action_swap::reward_plus_value_h64"
+ ],
+ "timings_excluded": [
+  "train_seconds",
+  "total_seed_seconds",
+  "value_head_train_seconds",
+  "plan_seconds",
+  "wall_seconds",
+  "runs_wall_seconds",
+  "data_seconds"
+ ],
+ "n_numeric_fields": 613,
+ "max_abs_diff": 0.0,
+ "all_exact": true,
+ "issues": [],
+ "note": "technical parity only; not a scientific criterion"
+}
