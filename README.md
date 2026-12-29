@@ -1046,6 +1046,55 @@ log `run.log`, figure `action_swap_planning_summary.png`, tables
 `tests/test_sadl_action_swap_compare_artifacts.py`. Stage-1/2/3 frozen results
 unchanged.
 
+### Seeds 145–149 Stage 5 predictor action-swap replication (user-requested; **`PREDICTOR_ACTION_SWAP_REPLICATED_MEAN_PLANNING`** on primary mean, +0.0083; secondary −0.0083)
+
+Pre-registered before running (`b5c9d9c`): protocol
+`experiments/sadl_action_swap_replicate/protocol.md` (sha256 `74b07bfd...`),
+script `examples/sadl_action_swap_replicate.py` (sha256 `0619d608...`), summary
+script pre-registered `2e4e0c9e...` → post-run figure-only label-position fix
+`c23f955c...` (protocol/script/raw JSON/healthcheck unchanged; disclosed in
+report). Unchanged design on fresh seeds 145–149: fixed Stage-1 `original`
+residual base (64 train episodes / 2048 transitions, default 219,461 params,
+`pred_residual=True`, `rollout_steps=0`, no SADL, 600 steps, batch 128); arms
+A `residual` and B `residual_action_swap` (`pred_action_swap=True`,
+`action_swap_weight=0.5`, `action_swap_tau=1.0`); both reads
+`value_only_h256` (secondary) and `reward_plus_value_h64` (primary, β=1.0) with
+the same CEM settings. 10 world models + 20 planning runs complete (wall
+`184.313 s`; cap 1200 s). Health check seed 145: 31/31 checks passed, wall
+`37.518 s`; parity exact (`613` numeric fields, max diff `0.0`); old frozen
+results unchanged (111 frozen entries + 48 historical hashes, including all 21
+committed Stage-4 files).
+
+| Scorer (n=5, mean ± std) | A `residual` `pellets/episode ↑` | B `residual_action_swap` `pellets/episode ↑` | B − A ↑ | A `mean_distance_px ↓` | B `mean_distance_px ↓` | B − A ↓ |
+|---|---:|---:|---:|---:|---:|---:|
+| `reward_plus_value_h64` (**primary**) | 0.3750 ± 0.1350 | **0.3833 ± 0.1941** | **+0.0083** | 16.3300 | 17.3819 | +1.0519 |
+| `value_only_h256` (secondary) | 0.4417 ± 0.1200 | 0.4333 ± 0.1968 | −0.0083 | 16.0930 | 16.1310 | +0.0379 |
+
+**Pre-registered primary verdict**: `PREDICTOR_ACTION_SWAP_REPLICATED_MEAN_PLANNING`
+(strict mean rule B > A on `reward_plus_value_h64` `pellets/episode ↑`; no
+0.75 floor, no p-value, no per-seed gate). Per-seed B − A on primary:
+`[+0.1667, +0.1250, +0.0417, −0.2500, −0.0417]` (3 positive / 2 negative; tiny
+margin vs Stage-4 +0.1389, not robust per-seed). Secondary descriptive verdict:
+`VALUE_ONLY_ACTION_SWAP_MEAN_NOT_BETTER` (direction same as Stage 4, magnitude
+−0.0083). Predictor action-conditioning strengthened 5/5 (`swap_gap ↑` 0.00506 →
+0.04383 ≈8.7×; `action_to_state_variance_ratio ↑` 0.00399 → 0.04025 ≈10.1×;
+`action_explained_latent_variance_fraction ↑` +13.0% but only 3/5 seeds up), but
+predictor error worsened 5/5 (`pred_norm_mse ↓` 1.0129 → 1.5031), `value_imag1_corr ↑`
+worsened (h64 5/5, −0.1098; h256 4/5, −0.0913), reward-head r2/mse worsened 4/5,
+and primary distance worsened 4/5 (+1.0519; Stage-4 distance improvement did not
+replicate). `reward_head_corr ↑` was flat (−0.0001, 3/5 worse) and
+`reward_head_auc ↑` slightly higher (+0.0102, 3/5 better): costs only partially
+replicate. No oracle dynamics used; no failed healthcheck attempts. Raw results:
+`experiments/sadl_action_swap_replicate/results.json` (sha256 `f4f83412...`),
+log `run.log`, figure `action_swap_planning_summary.png`, tables
+`summary_table.csv` / `action_swap_contrasts.csv` / `per_seed_metrics.csv` /
+`model_diagnostics.csv`, health check `healthcheck.json` + parity
+`healthcheck_parity.json`, report
+`experiments/sadl_action_swap_replicate/report.md`, tests
+`tests/test_sadl_action_swap_replicate.py` and
+`tests/test_sadl_action_swap_replicate_artifacts.py`. Stage-1/2/3/4 frozen
+results unchanged.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

@@ -614,7 +614,7 @@ def make_figure(res):
     def grouped_bar(ax, key, ylabel, title, fmt, is_metric=False):
         top = 0.0
         for j, arm in enumerate(ARM_ORDER):
-            means, stds = [], []
+            means, stds, vmax = [], [], []
             for oid in SCORER_ORDER:
                 b = by[oid]
                 if is_metric and key == asw.METRIC_PLAN:
@@ -626,6 +626,7 @@ def make_figure(res):
                 means.append(st["mean"])
                 stds.append(st["std"])
                 vals = st["values"]
+                vmax.append(max(vals))
                 top = max(top, max(vals), st["mean"] + st["std"])
                 ax.scatter(
                     np.full(len(vals), x[SCORER_ORDER.index(oid)]
@@ -634,9 +635,9 @@ def make_figure(res):
             ax.bar(x + (j - 0.5) * width, means, width, yerr=stds,
                    capsize=4, label=labels[arm], color=colors[arm],
                    alpha=0.85)
-            for xi, m, sd in zip(
-                    x + (j - 0.5) * width, means, stds):
-                ax.text(xi, m + sd + 0.035 * top, f"{m:.4f}",
+            for xi, m, sd, vm in zip(
+                    x + (j - 0.5) * width, means, stds, vmax):
+                ax.text(xi, max(m + sd, vm) + 0.035 * top, f"{m:.4f}",
                         ha="center", va="bottom", fontsize=8)
         ax.set_xticks(x)
         xt = []

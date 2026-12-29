@@ -1,0 +1,5 @@
+stage5 summaries written
+healthcheck parity: {"seed": 145, "max_abs_diff": 0.0, "all_exact": true, "n_numeric_fields": 613}
+verdict: PREDICTOR_ACTION_SWAP_REPLICATED_MEAN_PLANNING
+primary: reward_plus_value_h64 A= 0.375 B= 0.38333333333333336 B-A= 0.00833333333333336
+secondary: value_only_h256 A= 0.4416666666666666 B= 0.4333333333333333 B-A= -0.008333333333333304 descriptive= VALUE_ONLY_ACTION_SWAP_MEAN_NOT_BETTER
