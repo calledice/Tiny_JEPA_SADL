@@ -1,0 +1,4 @@
+seed,world_model_selected_config_id,train_episodes,train_transitions,capacity,arm,param_count ↔,world_model_train_seconds ↔,pred_norm_mse ↓,pred_mse_1step ↓,copy_latent_mse_1step ↓,action_explained_latent_variance_fraction ↑,predictor_action_to_state_variance_ratio ↑,z_effective_rank ↔,h_effective_rank ↔,pred_z_effective_rank ↔,pred_h_effective_rank ↔
+139,original,64,2048,default,residual,219461,9.135530472,0.987406078,0.3293862343,0.3335874081,0.009210941667,0.004319186914,1.547114104,2.264274993,1.617792932,2.245516981
+140,original,64,2048,default,residual,219461,8.459100485,0.9948944771,0.478140533,0.4805942178,0.00647604442,0.0024307536,1.233364448,1.771132229,1.300514027,1.547661357
+141,original,64,2048,default,residual,219461,8.759594202,1.037197807,0.2277914733,0.219622016,0.006029335963,0.004902911219,2.616797995,3.753944636,2.756568836,4.929185351

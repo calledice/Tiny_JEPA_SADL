@@ -878,6 +878,69 @@ tables `summary_table.csv` / `per_seed_metrics.csv`, health check
 `healthcheck.json`, parity `healthcheck_parity.json`, report
 `experiments/sadl_decouple_compare/report.md`.
 
+### Seeds 139–141 Stage 2 value-head capacity and planning-scoring comparison (user-requested; **`BOTH_VALUE_HEAD_CAPACITY_AND_SCORING_IMPROVE_PLANNING`** label, but effects are scorer-specific/fragile)
+
+Post-hoc, user-requested bounded Stage 2 on fresh seeds 139–141, residual
+only (no SADL). Pre-registered and committed before running (`4cd1afc`):
+protocol `experiments/sadl_valuehead_planning_compare/protocol.md` (sha256
+`088d3cc5...`), script `examples/sadl_valuehead_planning_compare.py` (sha256
+`617e5522...`), summary script (pre-registered sha `ac9a7980...`, post-run
+figure-layout fix only → `2f5a114d...`; protocol/formal script/raw results
+unchanged and disclosed in report). Stage 1 best world model frozen by SHA:
+`original` = 64 episodes / 2048 transitions, default 219,461 params,
+`pred_residual=True`, 600 steps. Per seed: train **one** world model +
+**three** value heads (`hidden=64/128/256`, 6,337 / 20,865 / 74,497 params;
+each trained once, reused: `value_only_h{h}` and `reward_plus_value_h{h}`
+share the identical head object; 7 options share the world model). 7 options ×
+3 seeds = 21/21 planning runs complete, wall `98.74 s` < 1800 s; strict
+24×64 CEM (`plan_seed=9000`, horizon=4, samples=64, elite=16, iters=3,
+gamma=1.0), pre-action reward `R(z_t,a_t)` and `β=1.0` for
+`reward_plus_value`; no 0.75 floor, no p-value/per-seed gate. Health check
+(seed 139, all 7 options) passed 13/13 technical checks, 7/7 runs, wall
+`33.06 s`; formal seed-139 parity exact (`585` numeric fields, max diff
+`0.0`); integrity intact (49 frozen files + 48 historical hashes).
+
+| Option (n=3) | hidden (params) | `planning_pellets_per_episode ↑` | `mean_distance_px ↓` (diag) | `value_real_corr ↑` (diag) | `value_imag1_corr ↑` (diag) |
+|---|---:|---:|---:|---:|---:|
+| `value_only_h64` | 64 (6,337) | 0.1250 ± 0.0833 | 16.0428 | 0.5358 | 0.3324 |
+| `value_only_h128` | 128 (20,865) | 0.2639 ± 0.1049 | 16.2912 | 0.5566 | 0.3539 |
+| `value_only_h256` | 256 (74,497) | **0.3333 ± 0.1909** | **15.0912** | **0.5683** | 0.3473 |
+| `reward_only` | — | 0.2917 ± 0.1909 | 18.0877 | — | — |
+| `reward_plus_value_h64` | 64 (6,337) | **0.3472 ± 0.2774** | 17.5434 | 0.5358 | 0.3324 |
+| `reward_plus_value_h128` | 128 (20,865) | 0.3333 ± 0.2205 | 17.1118 | 0.5566 | 0.3539 |
+| `reward_plus_value_h256` | 256 (74,497) | 0.2639 ± 0.1735 | 17.2612 | 0.5683 | 0.3473 |
+
+**Pre-registered verdicts**: `BOTH_VALUE_HEAD_CAPACITY_AND_SCORING_IMPROVE_PLANNING`
+(rule triggers on any difference `> 1e-12`), with
+`VALUE_HEAD_CAPACITY_IMPROVES_ONE_SCORER` and
+`NON_VALUE_SCORING_BEATS_BEST_VALUE_ONLY`. Breakdown: value-head capacity
+helps only `value_only` (`max(h128,h256)-h64 = +0.2083 ↑`, 9→24 total
+pellets/72 episodes) and not `reward_plus_value` (`-0.0139 ↓`; `h64` best);
+best `reward_plus_value_h64` beats best `value_only_h256` by only
+`+0.0139` (1 pellet across 72 episodes; seed 140 +12 vs seeds 139/141
+-3/-8), while `reward_only` is `-0.0417 ↓` below best `value_only`. Thus
+neither lever is a robust scorer-independent bottleneck; world-model
+predictor action conditioning remains weak (`action_explained_latent_variance_fraction ↑ = 0.0072`,
+`predictor_action_to_state_variance_ratio ↑ = 0.0039`,
+`pred_norm_mse ↓ = 1.0065`, `pred_mse_1step ↓ ≈ copy_latent_mse_1step ↓`
+0.3451 vs 0.3446; reward head held-out `corr ↑ = 0.3196`, `auc ↑ = 0.7769`,
+`r2 ↑ = -0.5138`). **Next minimal action** (proposed, not run): read-only
+zero-training predictor-oracle decomposition on the fixed `original` models
+(seeds 139–141), replacing only predicted one-step latent transitions with
+environment true transitions under the same strict CEM and trained heads,
+comparing `value_only_h256` vs `reward_plus_value_h64` before any new
+training variant; no data/capacity expansion, no β/horizon tuning.
+
+Raw results: `experiments/sadl_valuehead_planning_compare/results.json`
+(sha256 `583e6458...`), log `run.log`, figure
+`experiments/sadl_valuehead_planning_compare/valuehead_planning_summary.png`,
+tables `summary_table.csv` / `per_seed_metrics.csv` /
+`value_head_diagnostics.csv` / `reward_head_diagnostics.csv` /
+`model_diagnostics.csv`, health check `healthcheck.json` (sha256
+`98a06890...`), parity `healthcheck_parity.json`, report
+`experiments/sadl_valuehead_planning_compare/report.md`. Stage 1 frozen
+files unchanged.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

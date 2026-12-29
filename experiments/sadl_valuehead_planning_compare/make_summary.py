@@ -643,7 +643,9 @@ def make_figure(res, out_path=FIGURE):
                         zorder=4, alpha=0.9)
         ax_plan.errorbar(xpos[i], m, yerr=s, fmt="none", ecolor="#222222",
                          elinewidth=1.2, capsize=4, zorder=3)
-        ax_plan.text(xpos[i], m + s + 0.025 * max(max_val, 1e-9),
+        label_y = max(m + s, float(vals.max())) + 0.025 * max(
+            max_val, 1e-9)
+        ax_plan.text(xpos[i], label_y,
                      f"{m:.3f}", ha="center", va="bottom", fontsize=8.4,
                      fontweight="bold")
     ax_plan.set_xticks(xpos)
@@ -693,8 +695,13 @@ def make_figure(res, out_path=FIGURE):
         ax_cap.errorbar(h_x + offset, ms, yerr=ss, marker=marker,
                         markersize=7.5, linewidth=2.0, capsize=5,
                         color=color, label=label, zorder=3)
-        for x, m, s in zip(h_x + offset, ms, ss):
-            ax_cap.text(x, m + s + 0.025 * max(max_b, 1e-9),
+        series_vals = [np.asarray(
+            by[oid]["metrics"][vp.METRIC_PLAN]["values"], dtype=np.float64)
+            for oid in opts]
+        for x, m, s, vals in zip(h_x + offset, ms, ss, series_vals):
+            label_y = max(m + s, float(vals.max())) + 0.022 * max(
+                max_b, 0.5)
+            ax_cap.text(x, label_y,
                         f"{m:.3f}", ha="center", va="bottom", fontsize=7.8,
                         color=color, fontweight="bold")
     ax_cap.set_xticks(h_x)
@@ -789,13 +796,14 @@ def make_figure(res, out_path=FIGURE):
     ax_reward.legend(fontsize=7.8, loc="upper left", frameon=True)
 
     fig.suptitle(
-        "Stage 2 (seeds 139–141; fixed Stage-1 best world model = original "
-        "residual: 64 ep, default 219,461 params, 600 steps; 1 model + 3 "
-        "value heads per seed, 7 planning options reused across seeds)\n"
+        "Stage 2 (seeds 139–141): fixed Stage-1 best world model = "
+        "original residual\n"
+        "64 episodes, default 219,461 params, 600 steps; 1 model + 3 value "
+        "heads per seed, 7 planning options\n"
         "Sole primary criterion: planning_pellets_per_episode ↑ (24×64 "
         "strict CEM, plan_seed=9000, horizon=4, gamma=1.0; no 0.75 floor, "
         "no p-value gate; diagnostics never gate)",
-        fontsize=11.2, y=0.985)
+        fontsize=10.4, y=0.985)
     fig.text(
         0.5, 0.012,
         f"value_only larger−h64 = "
@@ -812,7 +820,7 @@ def make_figure(res, out_path=FIGURE):
         ha="center", va="bottom", fontsize=7.9,
         bbox=dict(boxstyle="round,pad=0.35", facecolor="#F7F7F7",
                   edgecolor="#BBBBBB"))
-    fig.tight_layout(rect=(0, 0.085, 1, 0.93), h_pad=2.7, w_pad=2.2)
+    fig.tight_layout(rect=(0, 0.085, 1, 0.91), h_pad=2.7, w_pad=2.2)
     fig.savefig(out_path, dpi=180)
     plt.close(fig)
 

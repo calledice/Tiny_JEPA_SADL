@@ -1,0 +1,91 @@
+{
+ "technical_only": true,
+ "coordinate_seed": 139,
+ "option_ids": [
+  "value_only_h64",
+  "value_only_h128",
+  "value_only_h256",
+  "reward_only",
+  "reward_plus_value_h64",
+  "reward_plus_value_h128",
+  "reward_plus_value_h256"
+ ],
+ "model_coordinate": {
+  "seed": 139,
+  "present": true,
+  "n_numeric_fields": 104,
+  "max_abs_diff": 0.0,
+  "all_exact": true,
+  "issues": []
+ },
+ "option_coordinates": [
+  {
+   "option_id": "value_only_h64",
+   "seed": 139,
+   "present": true,
+   "n_numeric_fields": 69,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "issues": []
+  },
+  {
+   "option_id": "value_only_h128",
+   "seed": 139,
+   "present": true,
+   "n_numeric_fields": 69,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "issues": []
+  },
+  {
+   "option_id": "value_only_h256",
+   "seed": 139,
+   "present": true,
+   "n_numeric_fields": 69,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "issues": []
+  },
+  {
+   "option_id": "reward_only",
+   "seed": 139,
+   "present": true,
+   "n_numeric_fields": 64,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "issues": []
+  },
+  {
+   "option_id": "reward_plus_value_h64",
+   "seed": 139,
+   "present": true,
+   "n_numeric_fields": 70,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "issues": []
+  },
+  {
+   "option_id": "reward_plus_value_h128",
+   "seed": 139,
+   "present": true,
+   "n_numeric_fields": 70,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "issues": []
+  },
+  {
+   "option_id": "reward_plus_value_h256",
+   "seed": 139,
+   "present": true,
+   "n_numeric_fields": 70,
+   "max_abs_diff": 0.0,
+   "all_exact": true,
+   "issues": []
+  }
+ ],
+ "total_numeric_fields": 585,
+ "overall_max_abs_diff": 0.0,
+ "all_exact": true,
+ "healthcheck_passed": true,
+ "healthcheck_json_sha256": "98a06890a5eb612b4af2ce2ef9bc6555f29a5af9c8cc379d9c6e65747a3e6381"
+}

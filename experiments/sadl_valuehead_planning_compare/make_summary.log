@@ -1,0 +1,116 @@
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_valuehead_planning_compare\healthcheck_parity.json
+healthcheck parity: {"technical_only": true, "coordinate_seed": 139, "option_ids": ["value_only_h64", "value_only_h128", "value_only_h256", "reward_only", "reward_plus_value_h64", "reward_plus_value_h128", "reward_plus_value_h256"], "model_coordinate": {"seed": 139, "present": true, "n_numeric_fields": 104, "max_abs_diff": 0.0, "all_exact": true, "issues": []}, "option_coordinates": [{"option_id": "value_only_h64", "seed": 139, "present": true, "n_numeric_fields": 69, "max_abs_diff": 0.0, "all_exact": true, "issues": []}, {"option_id": "value_only_h128", "seed": 139, "present": true, "n_numeric_fields": 69, "max_abs_diff": 0.0, "all_exact": true, "issues": []}, {"option_id": "value_only_h256", "seed": 139, "present": true, "n_numeric_fields": 69, "max_abs_diff": 0.0, "all_exact": true, "issues": []}, {"option_id": "reward_only", "seed": 139, "present": true, "n_numeric_fields": 64, "max_abs_diff": 0.0, "all_exact": true, "issues": []}, {"option_id": "reward_plus_value_h64", "seed": 139, "present": true, "n_numeric_fields": 70, "max_abs_diff": 0.0, "all_exact": true, "issues": []}, {"option_id": "reward_plus_value_h128", "seed": 139, "present": true, "n_numeric_fields": 70, "max_abs_diff": 0.0, "all_exact": true, "issues": []}, {"option_id": "reward_plus_value_h256", "seed": 139, "present": true, "n_numeric_fields": 70, "max_abs_diff": 0.0, "all_exact": true, "issues": []}], "total_numeric_fields": 585, "overall_max_abs_diff": 0.0, "all_exact": true, "healthcheck_passed": true, "healthcheck_json_sha256": "98a06890a5eb612b4af2ce2ef9bc6555f29a5af9c8cc379d9c6e65747a3e6381"}
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_valuehead_planning_compare\summary_table.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_valuehead_planning_compare\per_seed_metrics.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_valuehead_planning_compare\value_head_diagnostics.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_valuehead_planning_compare\reward_head_diagnostics.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_valuehead_planning_compare\model_diagnostics.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_valuehead_planning_compare\valuehead_planning_summary.png
+decision: {
+ "verdict": "BOTH_VALUE_HEAD_CAPACITY_AND_SCORING_IMPROVE_PLANNING",
+ "bottleneck_verdict": "BOTH_VALUE_HEAD_CAPACITY_AND_SCORING_IMPROVE_PLANNING",
+ "complete": true,
+ "value_head_capacity_verdict": "VALUE_HEAD_CAPACITY_IMPROVES_ONE_SCORER",
+ "scoring_verdict": "NON_VALUE_SCORING_BEATS_BEST_VALUE_ONLY",
+ "value_only_h128_minus_h64": 0.13888888888888887,
+ "value_only_h256_minus_h64": 0.2083333333333333,
+ "value_head_capacity_effect_value_only": 0.2083333333333333,
+ "value_head_capacity_effect_value_only_positive": true,
+ "reward_plus_value_h128_minus_h64": -0.01388888888888884,
+ "reward_plus_value_h256_minus_h64": -0.08333333333333326,
+ "value_head_capacity_effect_reward_plus_value": -0.01388888888888884,
+ "value_head_capacity_effect_reward_plus_value_positive": false,
+ "best_value_only_option": {
+  "selected_option_id": "value_only_h256",
+  "selection_reason": "unique_highest_mean_pellets_per_episode",
+  "selection_rule": "Within each compared option group, select the option with the highest mean planning_pellets_per_episode \u2191 over seeds. Ties within 1e-12 are broken by fixed option order: value_only_h64, value_only_h128, value_only_h256, reward_only, reward_plus_value_h64, reward_plus_value_h128, reward_plus_value_h256. No diagnostic metric is used for selection.",
+  "tie_tolerance": 1e-12,
+  "fixed_option_order": [
+   "value_only_h64",
+   "value_only_h128",
+   "value_only_h256"
+  ],
+  "candidates": [
+   "value_only_h256"
+  ],
+  "inputs": {
+   "mean_pellets_per_episode": {
+    "value_only_h64": 0.12500000000000003,
+    "value_only_h128": 0.2638888888888889,
+    "value_only_h256": 0.3333333333333333
+   }
+  },
+  "group": "value_only"
+ },
+ "best_reward_plus_value_option": {
+  "selected_option_id": "reward_plus_value_h64",
+  "selection_reason": "unique_highest_mean_pellets_per_episode",
+  "selection_rule": "Within each compared option group, select the option with the highest mean planning_pellets_per_episode \u2191 over seeds. Ties within 1e-12 are broken by fixed option order: value_only_h64, value_only_h128, value_only_h256, reward_only, reward_plus_value_h64, reward_plus_value_h128, reward_plus_value_h256. No diagnostic metric is used for selection.",
+  "tie_tolerance": 1e-12,
+  "fixed_option_order": [
+   "reward_plus_value_h64",
+   "reward_plus_value_h128",
+   "reward_plus_value_h256"
+  ],
+  "candidates": [
+   "reward_plus_value_h64"
+  ],
+  "inputs": {
+   "mean_pellets_per_episode": {
+    "reward_plus_value_h64": 0.34722222222222215,
+    "reward_plus_value_h128": 0.3333333333333333,
+    "reward_plus_value_h256": 0.2638888888888889
+   }
+  },
+  "group": "reward_plus_value"
+ },
+ "best_overall_option": {
+  "selected_option_id": "reward_plus_value_h64",
+  "selection_reason": "unique_highest_mean_pellets_per_episode",
+  "selection_rule": "Within each compared option group, select the option with the highest mean planning_pellets_per_episode \u2191 over seeds. Ties within 1e-12 are broken by fixed option order: value_only_h64, value_only_h128, value_only_h256, reward_only, reward_plus_value_h64, reward_plus_value_h128, reward_plus_value_h256. No diagnostic metric is used for selection.",
+  "tie_tolerance": 1e-12,
+  "fixed_option_order": [
+   "value_only_h64",
+   "value_only_h128",
+   "value_only_h256",
+   "reward_only",
+   "reward_plus_value_h64",
+   "reward_plus_value_h128",
+   "reward_plus_value_h256"
+  ],
+  "candidates": [
+   "reward_plus_value_h64"
+  ],
+  "inputs": {
+   "mean_pellets_per_episode": {
+    "value_only_h64": 0.12500000000000003,
+    "value_only_h128": 0.2638888888888889,
+    "value_only_h256": 0.3333333333333333,
+    "reward_only": 0.2916666666666667,
+    "reward_plus_value_h64": 0.34722222222222215,
+    "reward_plus_value_h128": 0.3333333333333333,
+    "reward_plus_value_h256": 0.2638888888888889
+   }
+  },
+  "group": "all_options"
+ },
+ "best_scoring_option_id": "reward_plus_value_h64",
+ "best_value_only_mean": 0.3333333333333333,
+ "best_reward_plus_value_mean": 0.34722222222222215,
+ "reward_only_minus_best_value_only": -0.04166666666666663,
+ "best_reward_plus_value_minus_best_value_only": 0.01388888888888884,
+ "non_value_scoring_beats_best_value_only": true,
+ "mean_pellets_by_option": {
+  "value_only_h64": 0.12500000000000003,
+  "value_only_h128": 0.2638888888888889,
+  "value_only_h256": 0.3333333333333333,
+  "reward_only": 0.2916666666666667,
+  "reward_plus_value_h64": 0.34722222222222215,
+  "reward_plus_value_h128": 0.3333333333333333,
+  "reward_plus_value_h256": 0.2638888888888889
+ },
+ "value_head_capacity_rule": "For scorer in {value_only, reward_plus_value}: capacity_effect = max(mean(h128), mean(h256)) - mean(h64) on planning_pellets_per_episode \u2191 with tolerance 1e-12; positive iff > 1e-12. Both positive -> VALUE_HEAD_CAPACITY_IMPROVES_BOTH_SCORERS; exactly one -> VALUE_HEAD_CAPACITY_IMPROVES_ONE_SCORER; neither -> NO_VALUE_HEAD_CAPACITY_IMPROVEMENT.",
+ "scoring_rule": "best_value_only_mean = max over value_only h64/h128/h256. reward_only_minus_best_value_only and best_reward_plus_value_minus_best_value_only are computed on mean planning_pellets_per_episode \u2191 with tolerance 1e-12. If either > 1e-12 -> NON_VALUE_SCORING_BEATS_BEST_VALUE_ONLY; otherwise BEST_SCORER_IS_VALUE_ONLY_OR_TIED.",
+ "criterion": "descriptive only: option-mean planning_pellets_per_episode \u2191; no 0.75 floor, no p-value, no per-seed-count threshold; distance, value/reward diagnostics and all other metrics are diagnostic only",
+ "tie_tolerance": 1e-12
+}

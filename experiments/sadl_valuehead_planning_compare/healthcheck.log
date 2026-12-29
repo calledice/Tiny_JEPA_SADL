@@ -1,0 +1,30 @@
+Stage-1 frozen selection verified: original (64 ep, default 219,461 params, residual; source sha256 a19745fb6596483792468600d4e574943067749a0cfc9e3e751c599dd723acc0)
+collecting training data: 64 x 32 (seed 12345)
+collecting heldout data: 16 x 32 (seed 54321)
+=== seed 139: train=8.73s params=219461 vheads(64/128/256)=0.56/1.07/2.55s reward_corr=0.292 reward_auc=0.735 reward_r2=-0.718 pred_norm=0.9874 ===
+  value_only_h64           pellets=0.125 dist=15.66 v_real=0.556 v_imag=0.352 plan=2.05s
+  value_only_h128          pellets=0.375 dist=15.42 v_real=0.589 v_imag=0.386 plan=2.64s
+  value_only_h256          pellets=0.292 dist=14.53 v_real=0.569 v_imag=0.343 plan=3.38s
+  reward_only              pellets=0.125 dist=16.75 v_real=n/a v_imag=n/a plan=1.51s
+  reward_plus_value_h64    pellets=0.167 dist=16.37 v_real=0.556 v_imag=0.352 plan=2.81s
+  reward_plus_value_h128   pellets=0.167 dist=15.28 v_real=0.589 v_imag=0.386 plan=3.23s
+  reward_plus_value_h256   pellets=0.125 dist=16.61 v_real=0.569 v_imag=0.343 plan=3.92s
+wrote experiments/sadl_valuehead_planning_compare/healthcheck.json
+
+=== health check (technical only) ===
+passed: True
+  mode_is_healthcheck: True
+  run_status_complete: True
+  no_aborted_reason: True
+  not_exceeded: True
+  wall_within_cap: True
+  expected_runs_present: True
+  completed_runs_match: True
+  all_records_valid: True
+  reuse_audit_ok: True
+  reward_precheck_finite: True
+  strict_view_permission_ok: True
+  integrity_before_ok: True
+  integrity_after_ok: True
+status: {"max_seconds": 1800.0, "exceeded": false, "completed_runs": 7, "planned_runs": 7, "complete": true, "wall_seconds": 33.06496500968933, "runs_wall_seconds": 32.584973096847534, "aborted_reason": null, "note_if_incomplete": null}
+integrity after: True True 48
