@@ -1,0 +1,39 @@
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_capacity_compare\summary_table.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_capacity_compare\per_seed_metrics.csv
+wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments\sadl_capacity_compare\capacity_planning_summary.png
+decision: {
+ "verdict": "EXPANSION_IMPROVES_PLANNING_ONE_ARM",
+ "complete": true,
+ "planning_expansion_verdict": "EXPANSION_IMPROVES_PLANNING_ONE_ARM",
+ "sadl_advantage_verdict": "SADL_ADVANTAGE_NOT_MAINTAINED_BOTH_CONFIGS",
+ "expansion_minus_original_pellets_by_arm": {
+  "residual": 0.02777777777777779,
+  "sadl_residual": -0.013888888888888895
+ },
+ "expansion_improves_planning_by_arm": {
+  "residual": true,
+  "sadl_residual": false
+ },
+ "expansion_improves_planning_any_arm": true,
+ "expansion_improves_planning_both_arms": false,
+ "sadl_minus_residual_pellets_by_config": {
+  "original": -0.06944444444444442,
+  "expanded": -0.1111111111111111
+ },
+ "sadl_advantage_positive_by_config": {
+  "original": false,
+  "expanded": false
+ },
+ "sadl_advantage_maintained_all_configs": false,
+ "sadl_effect_change_with_expansion": -0.041666666666666685,
+ "predictor_beats_copy_by_config_diagnostic_only": {
+  "original_residual": false,
+  "original_sadl_residual": true,
+  "expanded_residual": true,
+  "expanded_sadl_residual": true
+ },
+ "predictor_beats_copy_expanded_both_arms_diagnostic_only": true,
+ "criterion": "descriptive only: mean(latent_value_cem_pellets_per_episode \u2191 | second) - mean(... | first) against tolerance 1e-12 for expanded_residual vs original_residual, expanded_sadl_residual vs original_sadl_residual, and sadl_residual vs residual within each config; no 0.75 floor, no p-value threshold, no per-seed-count threshold; pred_norm_mse \u2193 / copy baseline <1 is diagnostic only",
+ "pred_norm_mse_is_diagnostic_only": true,
+ "tie_tolerance": 1e-12
+}

@@ -766,6 +766,67 @@ the copy baseline on average and the gap worsens at 2400. Raw results:
 in its first CSV pass and label layout only; protocol/formal script/results
 unchanged; pre-run sha `cefedd2d...` → final sha `8a28d7c7...`).
 
+### Seeds 133–135 data 4× + capacity ~2× check (user-requested; **`EXPANSION_IMPROVES_PLANNING_ONE_ARM`**; SADL advantage not maintained)
+
+Post-hoc, user-requested bounded 2×2 check on fresh seeds 133–135 — **not**
+a rewrite of the frozen v2 verdict. Pre-registered protocol
+(`experiments/sadl_capacity_compare/protocol.md`, sha256
+`7545b20a2ee6106993b8f133ef6375e89178be37242b4b878f64f1add3dfa8b9`),
+script (`examples/sadl_capacity_compare.py`, sha256
+`7f5cefea7048b2eb6efc56ff01d8b1a4caddce220b2d39d800a840d2e9fe5a2e`) and
+summary script (`experiments/sadl_capacity_compare/make_summary.py`, sha256
+`9375789aa906c19f1f9e22318ac1197664fe332d8824a627728f1bc64067074f`,
+unchanged after run) were committed before any seed-133–135 training
+(`c4049cb`; opt-in capacity implementation `dccd1eb`). Four configs × 3 seeds
+= 12 runs: original data 64 episodes (2,048 transitions) + default capacity
+(219,461 params) vs expanded data 256 episodes (8,192 transitions, 4×) +
+expanded capacity (451,973 params, 2.0595×; encoder 1024→256→128→32,
+predictor 37→128→32, reward/decoder scaled, value head fixed 64-wide /
+6,337 params). `capacity="default"` is bitwise unchanged and checkpoints stay
+compatible; everything else follows v2 (600 steps, batch 128, lr 3e-4,
+value-head protocol, strict 24×64 CEM planning, `plan_seed=9000`). A
+separate 2-run health check (seed 133: `original_residual`,
+`expanded_sadl_residual`) passed 10/10 technical checks and reproduced the
+formal seed-133 coordinates exactly (max metric diff `0.0`). Sole primary
+metric: mean `latent_value_cem_pellets_per_episode ↑`; no `0.75` floor, no
+p-value or per-seed-count gate; `pred_norm_mse ↓` and copy baseline are
+diagnostic only.
+
+| Config (n=3) | `pellets/episode ↑` mean ± std | Expansion Δ (↑ better) | SADL Δ (↑ better) | `pred_norm_mse ↓` mean ± std (diagnostic) |
+|---|---:|---:|---:|---:|
+| `original_residual` (64 eps, default) | 0.3333 ± 0.1667 | — | 0 | 1.0133 ± 0.0213 |
+| `original_sadl_residual` (64 eps, default) | 0.2639 ± 0.1049 | — | **`-0.069444`** | 0.9982 ± 0.0087 |
+| `expanded_residual` (256 eps, expanded) | 0.3611 ± 0.0867 | **`+0.027778`** | 0 | 0.9828 ± 0.0116 |
+| `expanded_sadl_residual` (256 eps, expanded) | 0.2500 ± 0.0417 | **`-0.013889`** | **`-0.111111`** | 0.9984 ± 0.0229 |
+
+**Decision: `EXPANSION_IMPROVES_PLANNING_ONE_ARM`** — only the residual arm
+showed a small mean gain (`+0.027778`; seed diffs `+0.125, 0, -0.041667`),
+while the SADL arm declined (`-0.013889`). **SADL advantage:
+`SADL_ADVANTAGE_NOT_MAINTAINED_BOTH_CONFIGS`** — SADL−residual was negative
+in both original (`-0.069444`) and expanded (`-0.111111`) configs, and
+expansion lowered the SADL effect by a further `-0.041667`. Predictor-vs-copy
+diagnostic: after expansion both arm means had `pred_norm_mse ↓ < 1`
+(`expanded_residual 0.9828`, 3/3 seeds; `expanded_sadl_residual 0.9984`,
+1/3 seeds, marginal), marked
+`predictor_beats_copy_expanded_both_arms_diagnostic_only = true`; original
+residual was `1.0133` (does not beat copy) and original SADL `0.9982`
+(marginal). Expansion roughly doubled
+`action_explained_latent_variance_fraction ↑` (0.0071→0.0130/0.0133) and
+raised `value_real_corr ↑` (0.522→0.758 / 0.551→0.756) and
+`value_imag1_corr ↑` (0.403→0.510 / 0.380→0.527), but effective ranks stayed
+low and mean `latent_value_cem_mean_distance_px ↓` slightly worsened. Mean
+wall time per run: 11.31 s / 12.97 s / 28.22 s / 50.42 s; formal batch wall
+`309.83 s` < 2400 s, 12/12 complete. Frozen integrity intact before/after
+(14 key files + 48 historical hashes). Raw results:
+`experiments/sadl_capacity_compare/results.json` (sha256
+`2713e461c0debf560629b9484323756e26836d34aa073f1fdfd2148108560710`),
+log `run.log`, figure `experiments/sadl_capacity_compare/capacity_planning_summary.png`,
+tables `summary_table.csv` / `per_seed_metrics.csv`, health check
+`healthcheck.json`, report
+`experiments/sadl_capacity_compare/report.md`. Full per-seed numbers and
+remaining boundaries (data/capacity/value-head real-latent pool bundled at
+fixed 600 steps) are in the report.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.
