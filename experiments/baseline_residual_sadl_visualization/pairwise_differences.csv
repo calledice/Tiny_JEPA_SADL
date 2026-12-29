@@ -1,0 +1,16 @@
+comparison,first_arm,second_arm,metric,direction,higher_is_better,first_arm_mean,second_arm_mean,raw_diff_second_minus_first,improvement_direction_diff,improved_seeds,worsened_seeds,tied_seeds,n
+residual_minus_baseline,baseline,residual,latent_value_cem_pellets_per_episode,higher_is_better,true,0.39583333333333331,0.4375,0.041666666666666685,0.041666666666666685,6,4,0,10
+residual_minus_baseline,baseline,residual,pred_norm_mse,lower_is_better,false,1.1118555915808965,1.021960789257637,-0.089894802323259526,0.089894802323259526,10,0,0,10
+residual_minus_baseline,baseline,residual,latent_value_cem_mean_distance_px,lower_is_better,false,15.900064494572224,16.014335253062381,0.11427075849015722,-0.11427075849015722,4,6,0,10
+residual_minus_baseline,baseline,residual,value_imag1_corr,higher_is_better,true,0.25895769001488811,0.36927851667910766,0.11032082666421955,0.11032082666421955,9,1,0,10
+residual_minus_baseline,baseline,residual,pred_h_effective_rank,higher_is_better,true,2.8808812147190297,2.3820194255242884,-0.49886178919474133,-0.49886178919474133,1,9,0,10
+sadl_residual_minus_baseline,baseline,sadl_residual,latent_value_cem_pellets_per_episode,higher_is_better,true,0.39583333333333331,0.48749999999999999,0.091666666666666674,0.091666666666666674,7,3,0,10
+sadl_residual_minus_baseline,baseline,sadl_residual,pred_norm_mse,lower_is_better,false,1.1118555915808965,1.0265881822013241,-0.085267409379572445,0.085267409379572445,10,0,0,10
+sadl_residual_minus_baseline,baseline,sadl_residual,latent_value_cem_mean_distance_px,lower_is_better,false,15.900064494572224,15.50925284546974,-0.39081164910248312,0.39081164910248312,7,3,0,10
+sadl_residual_minus_baseline,baseline,sadl_residual,value_imag1_corr,higher_is_better,true,0.25895769001488811,0.38423188614129583,0.12527419612640772,0.12527419612640772,9,1,0,10
+sadl_residual_minus_baseline,baseline,sadl_residual,pred_h_effective_rank,higher_is_better,true,2.8808812147190297,9.8813796115641264,7.0004983968450967,7.0004983968450967,10,0,0,10
+sadl_residual_minus_residual,residual,sadl_residual,latent_value_cem_pellets_per_episode,higher_is_better,true,0.4375,0.48749999999999999,0.049999999999999989,0.049999999999999989,6,4,0,10
+sadl_residual_minus_residual,residual,sadl_residual,pred_norm_mse,lower_is_better,false,1.021960789257637,1.0265881822013241,0.0046273929436870809,-0.0046273929436870809,4,6,0,10
+sadl_residual_minus_residual,residual,sadl_residual,latent_value_cem_mean_distance_px,lower_is_better,false,16.014335253062381,15.50925284546974,-0.50508240759264034,0.50508240759264034,8,2,0,10
+sadl_residual_minus_residual,residual,sadl_residual,value_imag1_corr,higher_is_better,true,0.36927851667910766,0.38423188614129583,0.014953369462188171,0.014953369462188171,6,4,0,10
+sadl_residual_minus_residual,residual,sadl_residual,pred_h_effective_rank,higher_is_better,true,2.3820194255242884,9.8813796115641264,7.499360186039838,7.499360186039838,10,0,0,10
