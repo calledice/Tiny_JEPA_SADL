@@ -1,0 +1,46 @@
+Stage-1/Stage-2 frozen selection verified: original residual (64 ep, default 219,461 params); selected options ['value_only_h256', 'reward_plus_value_h64']; Stage-2 results sha256 583e64585500e047972ffce8ed8fcec05856fba580833ced64013cc5d9dc8c96
+collecting training data: 64 x 32 (seed 12345)
+collecting heldout data: 16 x 32 (seed 54321)
+=== seed 139: train=8.77s vheads(64/256)=0.58/2.61s params=219461 reward_corr=0.292 reward_auc=0.735 pred_norm=0.9874 stage2_parity=True oracle_selfcheck=True oracle_view_ok=True ===
+  value_only_h256::learned                     [deployable] pellets=0.2917 dist=14.53 action_agreement_vs_learned=n/a plan=3.31s
+  value_only_h256::oracle_dynamics             [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.9167 dist=10.75 action_agreement_vs_learned=0.3001 plan=102.68s
+  reward_plus_value_h64::learned               [deployable] pellets=0.1667 dist=16.37 action_agreement_vs_learned=n/a plan=2.66s
+  reward_plus_value_h64::oracle_dynamics       [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.3750 dist=14.08 action_agreement_vs_learned=0.2598 plan=101.39s
+wrote experiments/sadl_predictor_oracle_decomp/healthcheck.json
+
+=== health check (technical only) ===
+passed: True
+  mode_is_healthcheck: True
+  seeds_only_139: True
+  cell_order_is_4_cells: True
+  run_status_complete: True
+  no_aborted_reason: True
+  not_exceeded: True
+  planned_runs_4: True
+  completed_runs_4: True
+  wall_within_cap: True
+  models_seed_139_only: True
+  models_valid: True
+  models_aligned: True
+  all_cells_aligned: True
+  all_run_records_valid: True
+  stage2_reconstruction_all_exact: True
+  strict_view_permission_check_passed: True
+  oracle_view_interface_check_passed: True
+  oracle_adapter_selfcheck_passed: True
+  reuse_audit_ok: True
+  oracle_flags_diagnostic_only: True
+  learned_flags_deployable: True
+  oracle_transition_stats_match_expected: True
+  stepwise_action_agreement_valid: True
+  integrity_before_ok: True
+  integrity_after_ok: True
+  frozen_hash_count_68: True
+  decision_is_none_for_healthcheck: True
+  analysis_present: True
+  analysis_all_cells_aligned: True
+  protocol_sha_matches_file: True
+  script_sha_matches_file: True
+  stage2_selection_verified: True
+status: {"max_seconds": 1200.0, "exceeded": false, "completed_runs": 4, "planned_runs": 4, "complete": true, "wall_seconds": 222.57720923423767, "runs_wall_seconds": 222.09920859336853, "aborted_reason": null, "note_if_incomplete": null}
+integrity after: True  True 48

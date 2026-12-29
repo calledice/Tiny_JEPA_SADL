@@ -1,0 +1,26 @@
+{
+ "healthcheck_file": "experiments/sadl_predictor_oracle_decomp/healthcheck.json",
+ "healthcheck_sha256": "a2c37d5546bb415038035c79421eed3e754c89849ad2076ba9144cdb2185421a",
+ "formal_file": "experiments/sadl_predictor_oracle_decomp/results.json",
+ "formal_sha256": "78c9635c0473c71250b87158a024b0a74d3f60063db1289f74da12b5c8cab239",
+ "seed": 139,
+ "cells_compared": [
+  "value_only_h256::learned",
+  "value_only_h256::oracle_dynamics",
+  "reward_plus_value_h64::learned",
+  "reward_plus_value_h64::oracle_dynamics"
+ ],
+ "timings_excluded": [
+  "train_seconds",
+  "total_seed_seconds",
+  "value_head_train_seconds",
+  "plan_seconds",
+  "wall_seconds",
+  "runs_wall_seconds"
+ ],
+ "n_numeric_fields": 6640,
+ "max_abs_diff": 0.0,
+ "all_exact": true,
+ "issues": [],
+ "note": "technical parity only; not a scientific criterion"
+}

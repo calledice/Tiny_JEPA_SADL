@@ -941,6 +941,59 @@ tables `summary_table.csv` / `per_seed_metrics.csv` /
 `experiments/sadl_valuehead_planning_compare/report.md`. Stage 1 frozen
 files unchanged.
 
+### Seeds 139–141 Stage 3 predictor-oracle planning decomposition (diagnostic only; **`ORACLE_DYNAMICS_IMPROVES_BOTH_SCORERS`**)
+
+Pre-registered and committed before running (`9d2e697`): protocol
+`experiments/sadl_predictor_oracle_decomp/protocol.md` (sha256 `70fd16e9...`),
+script `examples/sadl_predictor_oracle_decomp.py` (sha256 `e7d929f7...`),
+summary script pre-registered `d55ddd5f...` → post-run figure/label-only fix
+`9f6f6bd0...` (disclosed in report; protocol/script/raw JSON unchanged).
+Stage-2 selected world model `original` residual (64 episodes, 219,461
+params) and both selected options were frozen; because Stage 2 persisted JSON
+only, each seed's world model + h64/h256 value heads were reconstructed with
+the exact Stage-2 config and verified value-by-value before oracle runs
+(all seeds exact; learned plans identical to frozen Stage-2). 2 scorers ×
+2 dynamics × seeds 139–141 = 12/12 planning runs complete (wall `680.28 s`,
+attempt 2; attempt 1 exceeded the 1200 s cap by 8.52 s after finishing all
+12 runs and is preserved raw under `attempts/attempt1_wall_exceeded/`; the
+two attempts are value-by-value identical outside timings, `19941` fields,
+max diff `0.0`). Health check seed 139: 32/32 checks passed, wall `222.58 s`;
+formal seed-139 parity exact (`6640` numeric fields, max diff `0.0`);
+integrity intact (68 frozen entries + 48 historical hashes). Oracle dynamics
+uses real simulator clones + online encoding only as a **DIAGNOSTIC-ONLY,
+NOT-deployable** upper bound under the same strict CEM/heads/scoring.
+
+| Option (n=3) | Dynamics | `pellets/episode ↑` | `mean_distance_px ↓` | `oracle−learned` pellets ↑ | action agreement ↔ |
+|---|---|---:|---:|---:|---:|
+| `value_only_h256` | learned (deployable) | 0.3333 ± 0.1909 | 15.0912 | +0.3889 | — |
+| `value_only_h256` | oracle_dynamics (diagnostic only) | **0.7222 ± 0.2369** | **11.1788** | | 0.2598 ± 0.0491 |
+| `reward_plus_value_h64` | learned (deployable) | 0.3472 ± 0.2774 | 17.5434 | +0.1528 | — |
+| `reward_plus_value_h64` | oracle_dynamics (diagnostic only) | **0.5000 ± 0.1250** | **13.3790** | | 0.2185 ± 0.0574 |
+
+**Pre-registered verdicts**: `ORACLE_DYNAMICS_IMPROVES_BOTH_SCORERS` and
+`PREDICTOR_DYNAMICS_ERROR_LIMITS_PLANNING_UNDER_BOTH_SCORERS` (sole primary
+criterion = mean `pellets/episode ↑` and `oracle−learned` difference; no
+0.75 floor, no p-value, no per-seed gate). Per-seed oracle−learned pellets:
+`value_only_h256` `[+0.625, +0.625, −0.083]`, `reward_plus_value_h64`
+`[+0.208, −0.167, +0.417]` (signs mixed; small 3-seed diagnostic). World-model
+diagnostics confirm weak predictor action conditioning (`action_explained`
+0.60%–0.92%, `action_to_state_variance_ratio` 0.24%–0.49%, `pred_mse_1step ≈
+copy_latent_mse_1step`). Oracle and learned action sequences differ strongly
+(agreement ≈ 0.22–0.26). **Next minimal action** (proposed in report §8,
+NOT implemented or run): fresh seeds 142–144, single-variable restart from
+fixed `original` residual adding only `pred_action_swap=True,
+action_swap_weight=0.5, action_swap_tau=1.0`, 2 arms × 3 seeds, sole mean
+`pellets/episode ↑` criterion on fixed `reward_plus_value_h64`
+(`Δ > 1e-12` → improves, else no improvement; no p-value/0.75/per-seed gate).
+Raw results: `experiments/sadl_predictor_oracle_decomp/results.json`
+(sha256 `78c9635c...`), log `run.log`, figure `predictor_oracle_summary.png`,
+tables `summary_table.csv` / `oracle_dynamics_contrasts.csv` /
+`per_seed_metrics.csv` / `model_diagnostics.csv`, health check
+`healthcheck.json`, parity files `healthcheck_parity.json` /
+`attempt1_attempt2_parity.json`, report
+`experiments/sadl_predictor_oracle_decomp/report.md`. Stage-1/Stage-2 frozen
+results unchanged.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

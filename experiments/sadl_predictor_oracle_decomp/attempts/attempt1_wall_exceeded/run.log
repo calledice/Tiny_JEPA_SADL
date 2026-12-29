@@ -1,0 +1,32 @@
+Stage-1/Stage-2 frozen selection verified: original residual (64 ep, default 219,461 params); selected options ['value_only_h256', 'reward_plus_value_h64']; Stage-2 results sha256 583e64585500e047972ffce8ed8fcec05856fba580833ced64013cc5d9dc8c96
+collecting training data: 64 x 32 (seed 12345)
+collecting heldout data: 16 x 32 (seed 54321)
+=== seed 139: train=8.82s vheads(64/256)=0.59/2.70s params=219461 reward_corr=0.292 reward_auc=0.735 pred_norm=0.9874 stage2_parity=True oracle_selfcheck=True oracle_view_ok=True ===
+  value_only_h256::learned                     [deployable] pellets=0.2917 dist=14.53 action_agreement_vs_learned=n/a plan=3.80s
+  value_only_h256::oracle_dynamics             [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.9167 dist=10.75 action_agreement_vs_learned=0.3001 plan=102.66s
+  reward_plus_value_h64::learned               [deployable] pellets=0.1667 dist=16.37 action_agreement_vs_learned=n/a plan=2.85s
+  reward_plus_value_h64::oracle_dynamics       [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.3750 dist=14.08 action_agreement_vs_learned=0.2598 plan=101.35s
+=== seed 140: train=8.89s vheads(64/256)=0.56/3.26s params=219461 reward_corr=0.301 reward_auc=0.800 pred_norm=0.9949 stage2_parity=True oracle_selfcheck=True oracle_view_ok=True ===
+  value_only_h256::learned                     [deployable] pellets=0.1667 dist=15.51 action_agreement_vs_learned=n/a plan=3.38s
+  value_only_h256::oracle_dynamics             [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.7917 dist=11.59 action_agreement_vs_learned=0.2741 plan=103.14s
+  reward_plus_value_h64::learned               [deployable] pellets=0.6667 dist=17.92 action_agreement_vs_learned=n/a plan=2.71s
+  reward_plus_value_h64::oracle_dynamics       [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.5000 dist=12.72 action_agreement_vs_learned=0.2428 plan=638.83s
+=== seed 141: train=8.44s vheads(64/256)=0.59/2.58s params=219461 reward_corr=0.366 reward_auc=0.796 pred_norm=1.0372 stage2_parity=True oracle_selfcheck=True oracle_view_ok=True ===
+  value_only_h256::learned                     [deployable] pellets=0.5417 dist=15.24 action_agreement_vs_learned=n/a plan=3.30s
+  value_only_h256::oracle_dynamics             [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.4583 dist=11.19 action_agreement_vs_learned=0.2051 plan=103.68s
+  reward_plus_value_h64::learned               [deployable] pellets=0.2083 dist=18.34 action_agreement_vs_learned=n/a plan=2.81s
+  reward_plus_value_h64::oracle_dynamics       [DIAGNOSTIC_ONLY_NOT_DEPLOYABLE] pellets=0.6250 dist=13.34 action_agreement_vs_learned=0.1530 plan=102.78s
+  wall_seconds_exceeded_after_run: 1208.002s > 1200.0s; stopping
+wrote experiments/sadl_predictor_oracle_decomp/results.json
+
+=== summary by option (mean +/- std over seeds 139-141) ===
+[value_only_h256] hidden=256
+    learned (deployable):              0.3333 +/- 0.1909  dist=15.09
+    oracle_dynamics (DIAGNOSTIC ONLY): 0.7222 +/- 0.2369  dist=11.18  action_agreement=0.2598
+Traceback (most recent call last):
+  File "D:\Tianji\project\Tiny_JEPA_SADL\examples\sadl_predictor_oracle_decomp.py", line 2866, in <module>
+    main()
+  File "D:\Tianji\project\Tiny_JEPA_SADL\examples\sadl_predictor_oracle_decomp.py", line 2849, in main
+    diff = dec["oracle_minus_learned_by_option"][oid]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+TypeError: 'NoneType' object is not subscriptable

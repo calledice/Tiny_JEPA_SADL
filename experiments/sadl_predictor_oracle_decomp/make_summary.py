@@ -580,8 +580,9 @@ def make_figure(res):
                     fontsize=8)
     ax.set_xticks(x)
     ax.set_xticklabels(
-        [f"{oid}\n(h={s3.OPTION_SPECS[oid]['value_head_hidden']})"
-         for oid in OPTION_ORDER], fontsize=8)
+        [f"{oid}\n(h={s3.OPTION_SPECS[oid]['value_head_hidden']})\n"
+         f"Δ oracle-learned={decision['oracle_minus_learned_by_option'][oid]:+.3f}"
+         for oid in OPTION_ORDER], fontsize=7)
     ax.set_ylabel("pellets / episode ↑ (higher is better)")
     ax.set_title("PRIMARY: planning pellets / episode ↑\n"
                  "mean ± sample std over seeds 139-141", fontsize=10)
@@ -590,10 +591,6 @@ def make_figure(res):
         for oid in OPTION_ORDER) * 1.35))
     ax.grid(axis="y", alpha=0.25)
     ax.legend(fontsize=7, loc="upper left")
-    for i, oid in enumerate(OPTION_ORDER):
-        d = decision["oracle_minus_learned_by_option"][oid]
-        ax.text(i, ax.get_ylim()[1] * 0.92, f"Δ={d:+.3f}",
-                ha="center", va="top", fontsize=8, fontweight="bold")
 
     # Panel 2: auxiliary distance ↓
     ax = axes[1]

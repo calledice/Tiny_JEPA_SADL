@@ -1,0 +1,6 @@
+stage3 summaries written
+healthcheck parity: {"seed": 139, "max_abs_diff": 0.0, "all_exact": true, "n_numeric_fields": 6640}
+verdict: ORACLE_DYNAMICS_IMPROVES_BOTH_SCORERS
+predictor_error_contribution_verdict: PREDICTOR_DYNAMICS_ERROR_LIMITS_PLANNING_UNDER_BOTH_SCORERS
+value_only_h256 oracle_minus_learned: 0.3888888888888889
+reward_plus_value_h64 oracle_minus_learned: 0.15277777777777785

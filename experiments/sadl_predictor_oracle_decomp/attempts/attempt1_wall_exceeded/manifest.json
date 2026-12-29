@@ -1,0 +1,69 @@
+{
+ "manifest_kind": "preserved_raw_attempt_after_wall_cap_exceeded",
+ "preserved_utc": "2026-12-29",
+ "source_attempt": "formal attempt 1 of pre-registered examples/sadl_predictor_oracle_decomp.py",
+ "reason_preserved": "Attempt 1 completed all 12/12 planning runs and wrote raw results.json, but total wall 1208.519858 s exceeded the pre-registered 1200 s wall-clock cap by 8.52 s, so the script marked run_status.exceeded=true, complete=false and decision.verdict=INCOMPLETE (no scientific statement). The raw JSON/log were copied here unchanged; subsequent formal run attempt 2 used the same pre-registered script with --overwrite and completed 12/12 within cap.",
+ "files": [
+  {
+   "path": "experiments/sadl_predictor_oracle_decomp/attempts/attempt1_wall_exceeded/results.json",
+   "sha256": "18584f97c4f67a66d911b87e78bfe6c97089b70ec0f33a24966810ec82ca958a",
+   "bytes": 399102
+  },
+  {
+   "path": "experiments/sadl_predictor_oracle_decomp/attempts/attempt1_wall_exceeded/run.log",
+   "sha256": "afd5d754cb4918304649e0131bb67160bbea16e2c81616d60bc976c334e88bd3",
+   "bytes": 3409
+  }
+ ],
+ "run_status": {
+  "max_seconds": 1200.0,
+  "exceeded": true,
+  "completed_runs": 12,
+  "planned_runs": 12,
+  "complete": false,
+  "wall_seconds": 1208.519858121872,
+  "runs_wall_seconds": 1208.0018610954285,
+  "aborted_reason": "wall_seconds_exceeded_after_run: 1208.002s > 1200.0s",
+  "note_if_incomplete": "incomplete batch; no retry/fill/selection is performed"
+ },
+ "decision": {
+  "verdict": "INCOMPLETE",
+  "complete": false,
+  "oracle_minus_learned_by_option": null,
+  "note": "script hit TypeError while printing INCOMPLETE after results.json was fully written; JSON payload is valid"
+ },
+ "attempt2": {
+  "results_file": "experiments/sadl_predictor_oracle_decomp/results.json",
+  "results_sha256": "78c9635c0473c71250b87158a024b0a74d3f60063db1289f74da12b5c8cab239",
+  "run_log_file": "experiments/sadl_predictor_oracle_decomp/run.log",
+  "run_log_sha256": "548ef61271d25d871b8f08e349a2dfb72ed37419a6f330ba24fd50074f6ada65",
+  "run_status": {
+   "max_seconds": 1200.0,
+   "exceeded": false,
+   "completed_runs": 12,
+   "planned_runs": 12,
+   "complete": true,
+   "wall_seconds": 680.2792987823486,
+   "runs_wall_seconds": 679.7913007736206,
+   "aborted_reason": null,
+   "note_if_incomplete": null
+  },
+  "verdict": "ORACLE_DYNAMICS_IMPROVES_BOTH_SCORERS"
+ },
+ "parity": {
+  "file": "experiments/sadl_predictor_oracle_decomp/attempt1_attempt2_parity.json",
+  "timings_excluded": [
+   "train_seconds",
+   "total_seed_seconds",
+   "value_head_train_seconds",
+   "plan_seconds",
+   "wall_seconds",
+   "runs_wall_seconds"
+  ],
+  "n_numeric_fields": 19941,
+  "max_abs_diff": 0.0,
+  "all_exact": true,
+  "issues": []
+ },
+ "note": "Raw attempt-1 artifacts are preserved for full disclosure and are never used as the formal results.json. Both attempts agree value-by-value outside timings."
+}
