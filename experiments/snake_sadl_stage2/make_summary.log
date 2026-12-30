@@ -1,0 +1,209 @@
+verdict verified: SNAKE_SADL_BRIDGE_OPEN_NO_STABLE_PRED_NORM_IMPROVEMENT
+healthcheck parity exact: True (max_abs_diff=0.0)
+
+== arm means (mean±std over 10 seeds) ==
+pred_norm_mse                              ↓  baseline=1.2083±0.0797 | sigreg_0p03=1.2109±0.0870 | sigreg_0p03_sadl=1.2078±0.0874 | sigreg_0p1=1.2399±0.0907 | sigreg_0p1_sadl=1.2430±0.0912 | sigreg_0p1_sadl_strong=1.2637±0.0970 | sigreg_0p3=1.3099±0.0757 | sigreg_0p3_sadl=1.3108±0.0786
+pred_mse_1step                             ↓  baseline=0.1826±0.0255 | sigreg_0p03=0.1592±0.0246 | sigreg_0p03_sadl=0.1589±0.0248 | sigreg_0p1=0.1551±0.0232 | sigreg_0p1_sadl=0.1554±0.0232 | sigreg_0p1_sadl_strong=0.1592±0.0238 | sigreg_0p3=0.1605±0.0208 | sigreg_0p3_sadl=0.1620±0.0207
+copy_latent_mse_1step                      ↓  baseline=0.1520±0.0263 | sigreg_0p03=0.1321±0.0223 | sigreg_0p03_sadl=0.1322±0.0224 | sigreg_0p1=0.1258±0.0212 | sigreg_0p1_sadl=0.1257±0.0210 | sigreg_0p1_sadl_strong=0.1267±0.0211 | sigreg_0p3=0.1231±0.0186 | sigreg_0p3_sadl=0.1242±0.0189
+h_effective_rank                           ↑  baseline=6.2373±2.0846 | sigreg_0p03=7.2166±2.0302 | sigreg_0p03_sadl=7.2759±2.0534 | sigreg_0p1=8.0511±1.8094 | sigreg_0p1_sadl=8.2677±1.8791 | sigreg_0p1_sadl_strong=9.9593±2.2726 | sigreg_0p3=9.6736±1.2696 | sigreg_0p3_sadl=10.0541±1.3153
+z_effective_rank                           ↑  baseline=3.1770±1.1104 | sigreg_0p03=3.5385±1.0668 | sigreg_0p03_sadl=3.5470±1.0685 | sigreg_0p1=3.7897±0.9293 | sigreg_0p1_sadl=3.8410±0.9534 | sigreg_0p1_sadl_strong=4.1551±1.0197 | sigreg_0p3=4.3126±0.7314 | sigreg_0p3_sadl=4.4011±0.7502
+h_top_eigen_share                          ↓  baseline=0.5443±0.1281 | sigreg_0p03=0.4889±0.1228 | sigreg_0p03_sadl=0.4863±0.1227 | sigreg_0p1=0.4472±0.0983 | sigreg_0p1_sadl=0.4416±0.0977 | sigreg_0p1_sadl_strong=0.4023±0.0909 | sigreg_0p3=0.3839±0.0630 | sigreg_0p3_sadl=0.3763±0.0609
+z_top_eigen_share                          ↓  baseline=0.6698±0.1585 | sigreg_0p03=0.6258±0.1451 | sigreg_0p03_sadl=0.6243±0.1448 | sigreg_0p1=0.5909±0.1297 | sigreg_0p1_sadl=0.5883±0.1292 | sigreg_0p1_sadl_strong=0.5693±0.1266 | sigreg_0p3=0.5385±0.0986 | sigreg_0p3_sadl=0.5345±0.0968
+h_centered_energy_fraction                 ↑  baseline=0.3821±0.0461 | sigreg_0p03=0.4155±0.0476 | sigreg_0p03_sadl=0.4171±0.0468 | sigreg_0p1=0.4370±0.0449 | sigreg_0p1_sadl=0.4407±0.0433 | sigreg_0p1_sadl_strong=0.4698±0.0330 | sigreg_0p3=0.4301±0.0302 | sigreg_0p3_sadl=0.4372±0.0278
+z_centered_energy_fraction                 ↑  baseline=0.4683±0.0693 | sigreg_0p03=0.5665±0.0704 | sigreg_0p03_sadl=0.5680±0.0704 | sigreg_0p1=0.6951±0.0637 | sigreg_0p1_sadl=0.6966±0.0635 | sigreg_0p1_sadl_strong=0.7044±0.0596 | sigreg_0p3=0.8448±0.0391 | sigreg_0p3_sadl=0.8445±0.0392
+q                                          ↑  baseline=0.0601±0.0858 | sigreg_0p03=0.2526±0.1122 | sigreg_0p03_sadl=0.2568±0.1099 | sigreg_0p1=0.4266±0.0509 | sigreg_0p1_sadl=0.4301±0.0508 | sigreg_0p1_sadl_strong=0.4526±0.0477 | sigreg_0p3=0.5349±0.0285 | sigreg_0p3_sadl=0.5388±0.0294
+q_reg                                      ↑  baseline=0.0383±0.0677 | sigreg_0p03=0.2647±0.1767 | sigreg_0p03_sadl=0.2697±0.1754 | sigreg_0p1=0.5841±0.0905 | sigreg_0p1_sadl=0.5881±0.0894 | sigreg_0p1_sadl_strong=0.6115±0.0783 | sigreg_0p3=0.7823±0.0393 | sigreg_0p3_sadl=0.7836±0.0396
+q_exc                                      ↑  baseline=0.2291±0.0405 | sigreg_0p03=0.2699±0.0365 | sigreg_0p03_sadl=0.2707±0.0369 | sigreg_0p1=0.3126±0.0317 | sigreg_0p1_sadl=0.3154±0.0323 | sigreg_0p1_sadl_strong=0.3357±0.0340 | sigreg_0p3=0.3659±0.0238 | sigreg_0p3_sadl=0.3707±0.0249
+k_exc                                      ↑  baseline=0.2434±0.0250 | sigreg_0p03=0.2736±0.0199 | sigreg_0p03_sadl=0.2753±0.0204 | sigreg_0p1=0.2959±0.0178 | sigreg_0p1_sadl=0.3007±0.0176 | sigreg_0p1_sadl_strong=0.3402±0.0216 | sigreg_0p3=0.3156±0.0117 | sigreg_0p3_sadl=0.3242±0.0120
+k_tr                                       ↑  baseline=0.9687±0.0072 | sigreg_0p03=0.9746±0.0043 | sigreg_0p03_sadl=0.9750±0.0041 | sigreg_0p1=0.9779±0.0029 | sigreg_0p1_sadl=0.9783±0.0028 | sigreg_0p1_sadl_strong=0.9819±0.0027 | sigreg_0p3=0.9807±0.0015 | sigreg_0p3_sadl=0.9815±0.0015
+k                                          ↑  baseline=0.2434±0.0250 | sigreg_0p03=0.2736±0.0199 | sigreg_0p03_sadl=0.2753±0.0204 | sigreg_0p1=0.2959±0.0178 | sigreg_0p1_sadl=0.3007±0.0176 | sigreg_0p1_sadl_strong=0.3402±0.0216 | sigreg_0p3=0.3156±0.0117 | sigreg_0p3_sadl=0.3242±0.0120
+bridge_active                              中性 baseline=0.0000±0.0000 | sigreg_0p03=0.5000±0.5270 | sigreg_0p03_sadl=0.5000±0.5270 | sigreg_0p1=1.0000±0.0000 | sigreg_0p1_sadl=1.0000±0.0000 | sigreg_0p1_sadl_strong=1.0000±0.0000 | sigreg_0p3=1.0000±0.0000 | sigreg_0p3_sadl=1.0000±0.0000
+train_bridge_active_fraction               中性 baseline=0.0000±0.0000 | sigreg_0p03=0.0000±0.0000 | sigreg_0p03_sadl=0.4660±0.3217 | sigreg_0p1=0.0000±0.0000 | sigreg_0p1_sadl=0.8232±0.0922 | sigreg_0p1_sadl_strong=0.8262±0.0884 | sigreg_0p3=0.0000±0.0000 | sigreg_0p3_sadl=0.8863±0.0285
+train_sadl_gap_max                         中性 baseline=0.0000±0.0000 | sigreg_0p03=0.0000±0.0000 | sigreg_0p03_sadl=0.2347±0.1045 | sigreg_0p1=0.0000±0.0000 | sigreg_0p1_sadl=0.4167±0.0578 | sigreg_0p1_sadl_strong=0.3506±0.0337 | sigreg_0p3=0.0000±0.0000 | sigreg_0p3_sadl=0.5573±0.0365
+action_explained_latent_variance_fraction  ↑  baseline=0.0445±0.0231 | sigreg_0p03=0.0407±0.0204 | sigreg_0p03_sadl=0.0408±0.0198 | sigreg_0p1=0.0383±0.0173 | sigreg_0p1_sadl=0.0378±0.0170 | sigreg_0p1_sadl_strong=0.0352±0.0148 | sigreg_0p3=0.0348±0.0150 | sigreg_0p3_sadl=0.0343±0.0146
+predictor_action_to_state_variance_ratio   ↑  baseline=0.0090±0.0018 | sigreg_0p03=0.0111±0.0021 | sigreg_0p03_sadl=0.0111±0.0021 | sigreg_0p1=0.0129±0.0027 | sigreg_0p1_sadl=0.0130±0.0027 | sigreg_0p1_sadl_strong=0.0136±0.0028 | sigreg_0p3=0.0147±0.0028 | sigreg_0p3_sadl=0.0148±0.0029
+probe_h_head_row_r2                        ↑  baseline=0.6057±0.0338 | sigreg_0p03=0.6053±0.0295 | sigreg_0p03_sadl=0.6027±0.0294 | sigreg_0p1=0.6082±0.0288 | sigreg_0p1_sadl=0.6070±0.0335 | sigreg_0p1_sadl_strong=0.6054±0.0292 | sigreg_0p3=0.6196±0.0226 | sigreg_0p3_sadl=0.6197±0.0240
+probe_z_head_row_r2                        ↑  baseline=0.5943±0.0376 | sigreg_0p03=0.5938±0.0323 | sigreg_0p03_sadl=0.5905±0.0335 | sigreg_0p1=0.5938±0.0368 | sigreg_0p1_sadl=0.5928±0.0396 | sigreg_0p1_sadl_strong=0.5913±0.0402 | sigreg_0p3=0.5996±0.0355 | sigreg_0p3_sadl=0.5998±0.0366
+probe_h_direction_r2                       ↑  baseline=0.0174±0.0097 | sigreg_0p03=0.0209±0.0140 | sigreg_0p03_sadl=0.0212±0.0173 | sigreg_0p1=0.0186±0.0124 | sigreg_0p1_sadl=0.0181±0.0111 | sigreg_0p1_sadl_strong=0.0233±0.0123 | sigreg_0p3=0.0231±0.0140 | sigreg_0p3_sadl=0.0219±0.0143
+probe_z_direction_r2                       ↑  baseline=0.0186±0.0166 | sigreg_0p03=0.0212±0.0178 | sigreg_0p03_sadl=0.0221±0.0191 | sigreg_0p1=0.0193±0.0190 | sigreg_0p1_sadl=0.0174±0.0197 | sigreg_0p1_sadl_strong=0.0179±0.0213 | sigreg_0p3=0.0256±0.0205 | sigreg_0p3_sadl=0.0241±0.0194
+probe_h_nearest_apple_row_r2               ↑  baseline=0.2174±0.0295 | sigreg_0p03=0.2144±0.0349 | sigreg_0p03_sadl=0.2166±0.0349 | sigreg_0p1=0.2222±0.0379 | sigreg_0p1_sadl=0.2211±0.0343 | sigreg_0p1_sadl_strong=0.2252±0.0337 | sigreg_0p3=0.2298±0.0366 | sigreg_0p3_sadl=0.2286±0.0345
+probe_z_nearest_apple_row_r2               ↑  baseline=0.2162±0.0415 | sigreg_0p03=0.2142±0.0416 | sigreg_0p03_sadl=0.2142±0.0438 | sigreg_0p1=0.2210±0.0405 | sigreg_0p1_sadl=0.2165±0.0372 | sigreg_0p1_sadl_strong=0.2171±0.0381 | sigreg_0p3=0.2254±0.0412 | sigreg_0p3_sadl=0.2242±0.0357
+value_real_corr                            ↑  baseline=0.1962±0.0712 | sigreg_0p03=0.1737±0.0675 | sigreg_0p03_sadl=0.1849±0.0639 | sigreg_0p1=0.1836±0.0582 | sigreg_0p1_sadl=0.1875±0.0410 | sigreg_0p1_sadl_strong=0.1765±0.0566 | sigreg_0p3=0.1712±0.0646 | sigreg_0p3_sadl=0.1628±0.0496
+value_imag1_corr                           ↑  baseline=0.1719±0.0523 | sigreg_0p03=0.1677±0.0526 | sigreg_0p03_sadl=0.1760±0.0493 | sigreg_0p1=0.1898±0.0874 | sigreg_0p1_sadl=0.1826±0.0892 | sigreg_0p1_sadl_strong=0.1820±0.0716 | sigreg_0p3=0.1487±0.0712 | sigreg_0p3_sadl=0.1391±0.0710
+planning_apples_per_episode                ↑  baseline=0.4875±0.1347 | sigreg_0p03=0.4667±0.1755 | sigreg_0p03_sadl=0.4292±0.1289 | sigreg_0p1=0.5167±0.1876 | sigreg_0p1_sadl=0.4958±0.1489 | sigreg_0p1_sadl_strong=0.5000±0.1789 | sigreg_0p3=0.5292±0.0880 | sigreg_0p3_sadl=0.5458±0.1218
+planning_success_rate                      ↑  baseline=0.0000±0.0000 | sigreg_0p03=0.0000±0.0000 | sigreg_0p03_sadl=0.0000±0.0000 | sigreg_0p1=0.0000±0.0000 | sigreg_0p1_sadl=0.0000±0.0000 | sigreg_0p1_sadl_strong=0.0000±0.0000 | sigreg_0p3=0.0000±0.0000 | sigreg_0p3_sadl=0.0000±0.0000
+planning_death_rate                        ↓  baseline=0.9792±0.0405 | sigreg_0p03=0.9917±0.0176 | sigreg_0p03_sadl=0.9958±0.0132 | sigreg_0p1=0.9958±0.0132 | sigreg_0p1_sadl=1.0000±0.0000 | sigreg_0p1_sadl_strong=0.9958±0.0132 | sigreg_0p3=0.9917±0.0176 | sigreg_0p3_sadl=1.0000±0.0000
+
+== bridge dose summary ==
+baseline                 train_active_seeds=0/10 train_frac=0.0000±0.0000 gap_max=0.0000 eval_active=0/10 eval_q=0.0601 eval_k=0.2434 q-k=-0.1833
+sigreg_0p03              train_active_seeds=0/10 train_frac=0.0000±0.0000 gap_max=0.0000 eval_active=5/10 eval_q=0.2526 eval_k=0.2736 q-k=-0.0210
+sigreg_0p03_sadl         train_active_seeds=10/10 train_frac=0.4660±0.3217 gap_max=0.2347 eval_active=5/10 eval_q=0.2568 eval_k=0.2753 q-k=-0.0185
+sigreg_0p1               train_active_seeds=0/10 train_frac=0.0000±0.0000 gap_max=0.0000 eval_active=10/10 eval_q=0.4266 eval_k=0.2959 q-k=+0.1307
+sigreg_0p1_sadl          train_active_seeds=10/10 train_frac=0.8232±0.0922 gap_max=0.4167 eval_active=10/10 eval_q=0.4301 eval_k=0.3007 q-k=+0.1293
+sigreg_0p1_sadl_strong   train_active_seeds=10/10 train_frac=0.8262±0.0884 gap_max=0.3506 eval_active=10/10 eval_q=0.4526 eval_k=0.3402 q-k=+0.1124
+sigreg_0p3               train_active_seeds=0/10 train_frac=0.0000±0.0000 gap_max=0.0000 eval_active=10/10 eval_q=0.5349 eval_k=0.3156 q-k=+0.2193
+sigreg_0p3_sadl          train_active_seeds=10/10 train_frac=0.8863±0.0285 gap_max=0.5573 eval_active=10/10 eval_q=0.5388 eval_k=0.3242 q-k=+0.2147
+
+== paired contrasts (improvement direction per metric) ==
+
+-- sigreg_0p1_sadl_vs_sigreg_0p1 (treatment=sigreg_0p1_sadl vs reference=sigreg_0p1) --
+  pred_norm_mse                                ↓  improved= 3 worsened= 7 tied= 0 mean_diff=-0.003119 p=0.9600 stable=False
+  pred_mse_1step                               ↓  improved= 4 worsened= 6 tied= 0 mean_diff=-0.000341 p=0.9189 stable=False
+  copy_latent_mse_1step                        ↓  improved= 6 worsened= 4 tied= 0 mean_diff=+0.000067 p=0.3379 stable=False
+  h_effective_rank                             ↑  improved= 9 worsened= 1 tied= 0 mean_diff=+0.216548 p=0.0020 stable=True
+  z_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.051308 p=0.0010 stable=True
+  k_exc                                        ↑  improved= 9 worsened= 1 tied= 0 mean_diff=+0.004859 p=0.0020 stable=True
+  q                                            ↑  improved= 9 worsened= 1 tied= 0 mean_diff=+0.003443 p=0.0020 stable=True
+  sadl_gap                                     中性 improved= 9 worsened= 1 tied= 0 mean_diff=+0.008221 p=0.0020 stable=True
+  action_explained_latent_variance_fraction    ↑  improved= 2 worsened= 8 tied= 0 mean_diff=-0.000515 p=0.9932 stable=False
+  probe_h_head_row_r2                          ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.001220 p=0.7314 stable=False
+  probe_h_direction_r2                         ↑  improved= 5 worsened= 5 tied= 0 mean_diff=-0.000536 p=0.6299 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 5 worsened= 5 tied= 0 mean_diff=-0.001078 p=0.6953 stable=False
+  value_real_corr                              ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.003882 p=0.3848 stable=False
+  planning_apples_per_episode                  ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.020833 p=0.6777 stable=False
+
+-- sigreg_0p03_sadl_vs_sigreg_0p03 (treatment=sigreg_0p03_sadl vs reference=sigreg_0p03) --
+  pred_norm_mse                                ↓  improved= 7 worsened= 3 tied= 0 mean_diff=+0.003017 p=0.0732 stable=False
+  pred_mse_1step                               ↓  improved= 5 worsened= 5 tied= 0 mean_diff=+0.000298 p=0.1445 stable=False
+  copy_latent_mse_1step                        ↓  improved= 6 worsened= 4 tied= 0 mean_diff=-0.000093 p=0.6523 stable=False
+  h_effective_rank                             ↑  improved= 8 worsened= 2 tied= 0 mean_diff=+0.059377 p=0.0068 stable=True
+  z_effective_rank                             ↑  improved= 8 worsened= 2 tied= 0 mean_diff=+0.008561 p=0.0918 stable=False
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.001769 p=0.0010 stable=True
+  q                                            ↑  improved= 8 worsened= 2 tied= 0 mean_diff=+0.004216 p=0.0068 stable=True
+  sadl_gap                                     中性 improved= 3 worsened= 2 tied= 5 mean_diff=+0.000746 p=0.1562 stable=False
+  action_explained_latent_variance_fraction    ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.000032 p=0.4531 stable=False
+  probe_h_head_row_r2                          ↑  improved= 2 worsened= 8 tied= 0 mean_diff=-0.002666 p=0.8730 stable=False
+  probe_h_direction_r2                         ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.000332 p=0.4414 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 5 worsened= 5 tied= 0 mean_diff=+0.002237 p=0.1865 stable=False
+  value_real_corr                              ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.011166 p=0.0801 stable=False
+  planning_apples_per_episode                  ↑  improved= 4 worsened= 5 tied= 1 mean_diff=-0.037500 p=0.8457 stable=False
+
+-- sigreg_0p3_sadl_vs_sigreg_0p3 (treatment=sigreg_0p3_sadl vs reference=sigreg_0p3) --
+  pred_norm_mse                                ↓  improved= 6 worsened= 4 tied= 0 mean_diff=-0.000867 p=0.6201 stable=False
+  pred_mse_1step                               ↓  improved= 2 worsened= 8 tied= 0 mean_diff=-0.001542 p=0.9932 stable=False
+  copy_latent_mse_1step                        ↓  improved= 2 worsened= 8 tied= 0 mean_diff=-0.001138 p=0.9902 stable=False
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.380549 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.088466 p=0.0010 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.008612 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.003963 p=0.0010 stable=True
+  sadl_gap                                     中性 improved=10 worsened= 0 tied= 0 mean_diff=+0.019605 p=0.0010 stable=True
+  action_explained_latent_variance_fraction    ↑  improved= 3 worsened= 7 tied= 0 mean_diff=-0.000533 p=0.9775 stable=False
+  probe_h_head_row_r2                          ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.000083 p=0.4844 stable=False
+  probe_h_direction_r2                         ↑  improved= 5 worsened= 5 tied= 0 mean_diff=-0.001181 p=0.7607 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 5 worsened= 5 tied= 0 mean_diff=-0.001158 p=0.6104 stable=False
+  value_real_corr                              ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.008398 p=0.7832 stable=False
+  planning_apples_per_episode                  ↑  improved= 7 worsened= 2 tied= 1 mean_diff=+0.016667 p=0.4199 stable=False
+
+-- sigreg_0p1_sadl_strong_vs_sigreg_0p1 (treatment=sigreg_0p1_sadl_strong vs reference=sigreg_0p1) --
+  pred_norm_mse                                ↓  improved= 0 worsened=10 tied= 0 mean_diff=-0.023823 p=1.0000 stable=False
+  pred_mse_1step                               ↓  improved= 1 worsened= 9 tied= 0 mean_diff=-0.004125 p=0.9990 stable=False
+  copy_latent_mse_1step                        ↓  improved= 4 worsened= 6 tied= 0 mean_diff=-0.000892 p=0.8330 stable=False
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+1.908141 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.365465 p=0.0010 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.044283 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.025969 p=0.0010 stable=True
+  sadl_gap                                     中性 improved=10 worsened= 0 tied= 0 mean_diff=+0.078708 p=0.0010 stable=True
+  action_explained_latent_variance_fraction    ↑  improved= 1 worsened= 9 tied= 0 mean_diff=-0.003137 p=0.9990 stable=False
+  probe_h_head_row_r2                          ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.002832 p=0.9043 stable=False
+  probe_h_direction_r2                         ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.004708 p=0.0439 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 7 worsened= 3 tied= 0 mean_diff=+0.003006 p=0.2637 stable=False
+  value_real_corr                              ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.007152 p=0.8115 stable=False
+  planning_apples_per_episode                  ↑  improved= 4 worsened= 4 tied= 2 mean_diff=-0.016667 p=0.6133 stable=False
+
+-- sigreg_0p1_sadl_strong_vs_sigreg_0p1_sadl (treatment=sigreg_0p1_sadl_strong vs reference=sigreg_0p1_sadl) --
+  pred_norm_mse                                ↓  improved= 0 worsened=10 tied= 0 mean_diff=-0.020705 p=1.0000 stable=False
+  pred_mse_1step                               ↓  improved= 0 worsened=10 tied= 0 mean_diff=-0.003783 p=1.0000 stable=False
+  copy_latent_mse_1step                        ↓  improved= 4 worsened= 6 tied= 0 mean_diff=-0.000959 p=0.8535 stable=False
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+1.691594 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.314157 p=0.0010 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.039424 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.022527 p=0.0010 stable=True
+  sadl_gap                                     中性 improved=10 worsened= 0 tied= 0 mean_diff=+0.070488 p=0.0010 stable=True
+  action_explained_latent_variance_fraction    ↑  improved= 0 worsened=10 tied= 0 mean_diff=-0.002622 p=1.0000 stable=False
+  probe_h_head_row_r2                          ↑  improved= 5 worsened= 5 tied= 0 mean_diff=-0.001612 p=0.7236 stable=False
+  probe_h_direction_r2                         ↑  improved= 8 worsened= 2 tied= 0 mean_diff=+0.005244 p=0.0098 stable=True
+  probe_h_nearest_apple_row_r2                 ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.004085 p=0.1924 stable=False
+  value_real_corr                              ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.011035 p=0.8574 stable=False
+  planning_apples_per_episode                  ↑  improved= 6 worsened= 3 tied= 1 mean_diff=+0.004167 p=0.5000 stable=False
+
+-- sigreg_0p03_vs_baseline (treatment=sigreg_0p03 vs reference=baseline) --
+  pred_norm_mse                                ↓  improved= 6 worsened= 4 tied= 0 mean_diff=-0.002513 p=0.5928 stable=False
+  pred_mse_1step                               ↓  improved=10 worsened= 0 tied= 0 mean_diff=+0.023353 p=0.0010 stable=True
+  copy_latent_mse_1step                        ↓  improved=10 worsened= 0 tied= 0 mean_diff=+0.019932 p=0.0010 stable=True
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.979304 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.361418 p=0.0010 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.030174 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.192550 p=0.0010 stable=True
+  sadl_gap                                     中性 improved= 0 worsened= 5 tied= 5 mean_diff=-0.093731 p=1.0000 stable=False
+  action_explained_latent_variance_fraction    ↑  improved= 2 worsened= 8 tied= 0 mean_diff=-0.003816 p=0.9854 stable=False
+  probe_h_head_row_r2                          ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.000382 p=0.5400 stable=False
+  probe_h_direction_r2                         ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.003514 p=0.0781 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 5 worsened= 5 tied= 0 mean_diff=-0.003046 p=0.7070 stable=False
+  value_real_corr                              ↑  improved= 3 worsened= 7 tied= 0 mean_diff=-0.022474 p=0.9355 stable=False
+  planning_apples_per_episode                  ↑  improved= 3 worsened= 4 tied= 3 mean_diff=-0.020833 p=0.7656 stable=False
+
+-- sigreg_0p1_vs_baseline (treatment=sigreg_0p1 vs reference=baseline) --
+  pred_norm_mse                                ↓  improved= 1 worsened= 9 tied= 0 mean_diff=-0.031547 p=0.9941 stable=False
+  pred_mse_1step                               ↓  improved=10 worsened= 0 tied= 0 mean_diff=+0.027481 p=0.0010 stable=True
+  copy_latent_mse_1step                        ↓  improved=10 worsened= 0 tied= 0 mean_diff=+0.026242 p=0.0010 stable=True
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+1.813872 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved= 9 worsened= 1 tied= 0 mean_diff=+0.612638 p=0.0020 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.052496 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.366555 p=0.0010 stable=True
+  sadl_gap                                     中性 improved= 0 worsened=10 tied= 0 mean_diff=-0.361117 p=1.0000 stable=False
+  action_explained_latent_variance_fraction    ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.006251 p=0.9717 stable=False
+  probe_h_head_row_r2                          ↑  improved= 5 worsened= 5 tied= 0 mean_diff=+0.002488 p=0.3818 stable=False
+  probe_h_direction_r2                         ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.001224 p=0.3584 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 7 worsened= 3 tied= 0 mean_diff=+0.004739 p=0.2832 stable=False
+  value_real_corr                              ↑  improved= 3 worsened= 7 tied= 0 mean_diff=-0.012561 p=0.7969 stable=False
+  planning_apples_per_episode                  ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.029167 p=0.3359 stable=False
+
+-- sigreg_0p3_vs_baseline (treatment=sigreg_0p3 vs reference=baseline) --
+  pred_norm_mse                                ↓  improved= 0 worsened=10 tied= 0 mean_diff=-0.101558 p=1.0000 stable=False
+  pred_mse_1step                               ↓  improved= 9 worsened= 1 tied= 0 mean_diff=+0.022100 p=0.0020 stable=True
+  copy_latent_mse_1step                        ↓  improved=10 worsened= 0 tied= 0 mean_diff=+0.028975 p=0.0010 stable=True
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+3.436331 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved= 9 worsened= 1 tied= 0 mean_diff=+1.135598 p=0.0020 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.072182 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.474816 p=0.0010 stable=True
+  sadl_gap                                     中性 improved= 0 worsened=10 tied= 0 mean_diff=-0.527016 p=1.0000 stable=False
+  action_explained_latent_variance_fraction    ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.009755 p=0.9746 stable=False
+  probe_h_head_row_r2                          ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.013903 p=0.1367 stable=False
+  probe_h_direction_r2                         ↑  improved= 8 worsened= 2 tied= 0 mean_diff=+0.005739 p=0.0508 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 5 worsened= 5 tied= 0 mean_diff=+0.012343 p=0.1592 stable=False
+  value_real_corr                              ↑  improved= 2 worsened= 8 tied= 0 mean_diff=-0.025044 p=0.9766 stable=False
+  planning_apples_per_episode                  ↑  improved= 5 worsened= 4 tied= 1 mean_diff=+0.041667 p=0.2402 stable=False
+
+-- sigreg_0p1_sadl_vs_baseline (treatment=sigreg_0p1_sadl vs reference=baseline) --
+  pred_norm_mse                                ↓  improved= 1 worsened= 9 tied= 0 mean_diff=-0.034666 p=0.9980 stable=False
+  pred_mse_1step                               ↓  improved=10 worsened= 0 tied= 0 mean_diff=+0.027140 p=0.0010 stable=True
+  copy_latent_mse_1step                        ↓  improved=10 worsened= 0 tied= 0 mean_diff=+0.026309 p=0.0010 stable=True
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+2.030419 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.663946 p=0.0010 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.057354 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.369998 p=0.0010 stable=True
+  sadl_gap                                     中性 improved= 0 worsened=10 tied= 0 mean_diff=-0.352896 p=1.0000 stable=False
+  action_explained_latent_variance_fraction    ↑  improved= 4 worsened= 6 tied= 0 mean_diff=-0.006767 p=0.9795 stable=False
+  probe_h_head_row_r2                          ↑  improved= 5 worsened= 5 tied= 0 mean_diff=+0.001268 p=0.4297 stable=False
+  probe_h_direction_r2                         ↑  improved= 5 worsened= 5 tied= 0 mean_diff=+0.000689 p=0.4004 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 4 worsened= 6 tied= 0 mean_diff=+0.003661 p=0.3174 stable=False
+  value_real_corr                              ↑  improved= 3 worsened= 7 tied= 0 mean_diff=-0.008678 p=0.7236 stable=False
+  planning_apples_per_episode                  ↑  improved= 3 worsened= 4 tied= 3 mean_diff=+0.008333 p=0.4531 stable=False
+
+-- sigreg_0p3_sadl_vs_sigreg_0p1_sadl (treatment=sigreg_0p3_sadl vs reference=sigreg_0p1_sadl) --
+  pred_norm_mse                                ↓  improved= 0 worsened=10 tied= 0 mean_diff=-0.067760 p=1.0000 stable=False
+  pred_mse_1step                               ↓  improved= 2 worsened= 8 tied= 0 mean_diff=-0.006582 p=0.9902 stable=False
+  copy_latent_mse_1step                        ↓  improved= 7 worsened= 3 tied= 0 mean_diff=+0.001528 p=0.2559 stable=False
+  h_effective_rank                             ↑  improved=10 worsened= 0 tied= 0 mean_diff=+1.786461 p=0.0010 stable=True
+  z_effective_rank                             ↑  improved= 9 worsened= 1 tied= 0 mean_diff=+0.560118 p=0.0020 stable=True
+  k_exc                                        ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.023440 p=0.0010 stable=True
+  q                                            ↑  improved=10 worsened= 0 tied= 0 mean_diff=+0.108780 p=0.0010 stable=True
+  sadl_gap                                     中性 improved= 0 worsened=10 tied= 0 mean_diff=-0.154514 p=1.0000 stable=False
+  action_explained_latent_variance_fraction    ↑  improved= 1 worsened= 9 tied= 0 mean_diff=-0.003521 p=0.9717 stable=False
+  probe_h_head_row_r2                          ↑  improved= 8 worsened= 2 tied= 0 mean_diff=+0.012718 p=0.0713 stable=False
+  probe_h_direction_r2                         ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.003870 p=0.1084 stable=False
+  probe_h_nearest_apple_row_r2                 ↑  improved= 6 worsened= 4 tied= 0 mean_diff=+0.007524 p=0.2217 stable=False
+  value_real_corr                              ↑  improved= 3 worsened= 7 tied= 0 mean_diff=-0.024763 p=0.9717 stable=False
+  planning_apples_per_episode                  ↑  improved= 3 worsened= 4 tied= 3 mean_diff=+0.050000 p=0.1797 stable=False
+
+wrote summary_table.csv, per_seed_metrics.csv, bridge_dose_table.csv, contrasts.csv

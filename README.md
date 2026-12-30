@@ -1218,6 +1218,34 @@ contrasts were recomputed from the frozen raw runs by
 predictor bottleneck (`pred_norm_mse > 1`, action-explained variance ≈4–5%)
 before re-testing SADL task effect.
 
+Pre-registered Stage 2 (`experiments/snake_sadl_stage2/`, fresh seeds
+301–310, 8 arms, 80 models, same 600-step data/config; pre-registration
+`588fc1f`) explores SADL dose-response after opening the demand-supply
+bridge with stronger SIGReg (0.03/0.1/0.3, with/without SADL 0.01, plus SADL
+0.1 at SIGReg 0.1; exploratory screens on seeds 201–204 disclosed in
+`experiments/snake_sadl_explore/`): **verdict
+`SNAKE_SADL_BRIDGE_OPEN_NO_STABLE_PRED_NORM_IMPROVEMENT`**. The bridge opens
+as designed: mean training bridge-active fraction 0.4660 → 0.8232 → 0.8863
+(SIGReg 0.03/0.1/0.3 SADL arms, 10/10 seeds active; eval bridge active 10/10
+at 0.1/0.3). SADL then has a stable, dose-dependent effect on representation
+geometry and capacity — SADL vs same-level no-SADL: `h_effective_rank ↑`
++0.0594/8-of-10 (p=0.0068), +0.2165/9-of-10 (p=0.0020), +0.3805/10-of-10
+(p=0.0010); `z_effective_rank ↑` +0.0086 (ns), +0.0513/10-of-10, +0.0885/
+10-of-10; `k_exc ↑` +0.0018, +0.0049, +0.0086 (all stable); SADL 0.1 vs 0.01
+at SIGReg 0.1: H rank +1.6916, Z rank +0.3142, `k_exc ↑` +0.0394, `q ↑`
++0.0225 (all 10/10). But primary `sigreg_0p1_sadl` vs `sigreg_0p1` on
+`pred_norm_mse ↓` gives 1.2399 → 1.2430 (3/10 improved, 7/10 worsened, mean
+−0.00312, p=0.9600, not stable); SIGReg 0.03: 7/10 (p=0.0732); SIGReg 0.3:
+6/10 (p=0.6201); SADL 0.1 vs SIGReg 0.1: 0/10 improved (−0.0238, p=1.0).
+Probes (head row R²≈0.60, direction R²≈0.02), value correlations (≈0.16–0.20)
+and planning (0.43–0.55 apples/episode ↑, success 0%, below random 0.6667)
+show no stable gain. Descriptive SIGReg dose: `pred_mse_1step ↓` improves
+(0.1826 → 0.1592 → 0.1551 → 0.1605) and `copy_latent_mse_1step ↓` improves
+more (0.1520 → 0.1321 → 0.1258 → 0.1231), so `pred_norm_mse ↓` worsens
+monotonically (1.2083 → 1.2109 → 1.2399 → 1.3099). Healthcheck 16/16 passed,
+seed 301 parity exact; report `experiments/snake_sadl_stage2/report.md`,
+tests `tests/test_snake_stage2_artifacts.py`.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

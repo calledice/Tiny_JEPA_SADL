@@ -1,0 +1,10 @@
+[snake_sadl_stage2] seed=301 arm=baseline pred_norm=1.2508 h_rank=10.58 q=0.1136 k_exc=0.2877 bridge_train=0.000 bridge_eval=0 plan_apples=0.583 (10.0s)
+[snake_sadl_stage2] seed=301 arm=sigreg_0p03 pred_norm=1.2504 h_rank=11.33 q=0.3855 k_exc=0.3047 bridge_train=0.000 bridge_eval=1 plan_apples=0.667 (9.8s)
+[snake_sadl_stage2] seed=301 arm=sigreg_0p03_sadl pred_norm=1.2558 h_rank=11.49 q=0.3880 k_exc=0.3081 bridge_train=0.878 bridge_eval=1 plan_apples=0.542 (11.7s)
+[snake_sadl_stage2] seed=301 arm=sigreg_0p1 pred_norm=1.2439 h_rank=11.91 q=0.5162 k_exc=0.3171 bridge_train=0.000 bridge_eval=1 plan_apples=0.250 (9.5s)
+[snake_sadl_stage2] seed=301 arm=sigreg_0p1_sadl pred_norm=1.2473 h_rank=12.23 q=0.5183 k_exc=0.3240 bridge_train=0.888 bridge_eval=1 plan_apples=0.583 (11.7s)
+[snake_sadl_stage2] seed=301 arm=sigreg_0p1_sadl_strong pred_norm=1.2545 h_rank=14.55 q=0.5374 k_exc=0.3789 bridge_train=0.888 bridge_eval=1 plan_apples=0.625 (11.3s)
+[snake_sadl_stage2] seed=301 arm=sigreg_0p3 pred_norm=1.2801 h_rank=12.46 q=0.5903 k_exc=0.3229 bridge_train=0.000 bridge_eval=1 plan_apples=0.583 (9.5s)
+[snake_sadl_stage2] seed=301 arm=sigreg_0p3_sadl pred_norm=1.2713 h_rank=12.85 q=0.5946 k_exc=0.3329 bridge_train=0.903 bridge_eval=1 plan_apples=0.500 (12.2s)
+[snake_sadl_stage2] healthcheck checks: {'arms_present': True, 'seeds_present': True, 'all_metrics_finite': True, 'non_sadl_arms_no_sadl_history': True, 'sadl_arms_have_sadl_history': True, 'train_valid_mask_used': True, 'valid_mask_shape': True, 'heldout_valid_mask_shape': True, 'train_padding_present': True, 'greedy_reference_solves_all': True, 'random_reference_ran': True, 'greedy_reference_ran': True, 'action_histograms_normalized': True, 'n_actions_4': True, 'history_rows': True, 'sigreg_weights_match_arms': True, 'passed': True}
+[snake_sadl_stage2] wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments/snake_sadl_stage2/healthcheck.json verdict=None wall=85.9s
