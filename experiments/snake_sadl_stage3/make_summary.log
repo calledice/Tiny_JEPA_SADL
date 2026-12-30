@@ -1,0 +1,25 @@
+[snake_sadl_stage3] runs=180 checks_passed=True failed_checks=[] healthcheck_parity=True (max_abs_diff=0.0)
+[snake_sadl_stage3] bridge: control train_frac=0.0000 sadl train_frac=0.8467
+[snake_sadl_stage3] config                                control     sadl     diff   p_imp   p_wor cls                     random
+[snake_sadl_stage3] default_600                            0.4833   0.5083   0.0250  0.2500  1.0000 no_stable_difference    0.6667
+[snake_sadl_stage3] default_2000                           0.7000   0.5500  -0.1500  0.9062  0.1250 no_stable_difference    0.6667
+[snake_sadl_stage3] residual_600                           0.4250   0.5000   0.0750  0.2500  0.8125 no_stable_difference    0.6667
+[snake_sadl_stage3] residual_2000                          0.4833   0.5750   0.0917  0.0625  1.0000 no_stable_difference    0.6667
+[snake_sadl_stage3] action_aux_600                         0.6417   0.5583  -0.0833  0.8438  0.2188 no_stable_difference    0.6667
+[snake_sadl_stage3] action_aux_trans_600                   0.5917   0.6083   0.0167  0.5000  0.5625 no_stable_difference    0.6667
+[snake_sadl_stage3] expanded_residual_action_aux_600       0.6750   0.6333  -0.0417  0.6875  0.3438 no_stable_difference    0.6667
+[snake_sadl_stage3] expanded_residual_action_aux_2000      0.5500   0.5917   0.0417  0.3750  0.7500 no_stable_difference    0.6667
+[snake_sadl_stage3] action_bias_residual_600               0.4833   0.6917   0.2083  0.0312  1.0000 improved                0.6667
+[snake_sadl_stage3] rollout2_600                           0.4667   0.6000   0.1333  0.1250  0.9062 no_stable_difference    0.6667
+[snake_sadl_stage3] online_target_600                      0.4917   0.5417   0.0500  0.3438  0.7812 no_stable_difference    0.6667
+[snake_sadl_stage3] latent64_600                           0.5333   0.5250  -0.0083  0.5938  0.5000 no_stable_difference    0.6667
+[snake_sadl_stage3] env_grid4                              0.8583   0.9333   0.0750  0.2500  1.0000 no_stable_difference    0.6250
+[snake_sadl_stage3] env_grid16                             0.3167   0.2750  -0.0417  0.8125  0.3125 no_stable_difference    0.4583
+[snake_sadl_stage3] env_apples3                            0.3667   0.3000  -0.0667  0.8750  0.2188 no_stable_difference    0.5000
+[snake_sadl_stage3] env_apples8                            0.7750   0.7833   0.0083  0.5000  0.6250 no_stable_difference    1.0000
+[snake_sadl_stage3] env_greedy0p5                          0.6000   0.5000  -0.1000  0.8750  0.1875 no_stable_difference    0.6667
+[snake_sadl_stage3] data_episodes256                       0.5333   0.5833   0.0500  0.3438  0.7188 no_stable_difference    0.6667
+[snake_sadl_stage3] counts: improved=1 worsened=0 neutral=17 no_gain=17
+[snake_sadl_stage3] headroom: control>random in 3/18 configs; sadl>random in 2/18 configs
+[snake_sadl_stage3] verdict=SNAKE_SADL_NO_DOWNSTREAM_GAIN_IN_MAJORITY_OF_CONFIGS
+[snake_sadl_stage3] wrote D:\Tianji\project\Tiny_JEPA_SADL\experiments/snake_sadl_stage3/results.json

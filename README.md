@@ -1246,6 +1246,35 @@ monotonically (1.2083 → 1.2109 → 1.2399 → 1.3099). Healthcheck 16/16 passe
 seed 301 parity exact; report `experiments/snake_sadl_stage2/report.md`,
 tests `tests/test_snake_stage2_artifacts.py`.
 
+Pre-registered Stage 3 (`experiments/snake_sadl_stage3/`, fresh seeds
+411–415, 18 fixed configurations × `control`/`sadl` paired arms = 180 runs;
+configurations cover predictor residual/action-aux/action-bias, 600 vs 2000
+steps, rollout, online target, latent 64, expanded capacity, env grid
+4/16, apples 3/8, greedy_prob 0.5 and 2× training episodes; all 18 retained
+from the exploratory seed-201 pilot without selection; pre-registration
+`8dd371d`) tests whether SADL still helps downstream planning across many
+Snake settings: **verdict
+`SNAKE_SADL_NO_DOWNSTREAM_GAIN_IN_MAJORITY_OF_CONFIGS`**. On primary
+`planning_apples_per_episode ↑` (paired gate `min_improved=5`, seeds
+411–415): **1/18 improved (`action_bias_residual_600` 0.4833 → 0.6917,
+5/5 seeds, p=0.03125), 0/18 worsened, 17/18 no stable difference**
+(`n_no_gain=17/18`); all arms still have `planning_success_rate ↑` 0% and
+only 3/18 control configs exceed the deterministic `random_apples_per_episode ↑`
+reference, so the no-gain result is bounded by limited planning headroom.
+SADL mechanism/representation effects remain broad: `train_bridge_active_fraction ↑`
+mean 0.8467 (18/18 configs stable vs 0 control; 90/90 SADL runs active),
+`h_effective_rank ↑` 18/18, `k_exc ↑` 18/18, `z_effective_rank ↑` 12/18,
+`q ↑` 15/18, `k_tr ↑` 15/18 stable contexts; but prediction/value metrics show
+no majority gain (`pred_norm_mse ↓` 0/18 stable, mean 1.1549 → 1.1587;
+`pred_mse_1step ↓` 3/18 improved, 2/18 worsened; `action_explained_latent_variance_fraction ↑`
+0/18 improved, 5/18 worsened; `value_real_corr ↑` 0/18). All 22 verification
+checks passed (180/180 runs complete/finite, config assembly, bridge active,
+healthcheck 8 runs vs formal seed 411 parity `max_abs_diff=0.0`, explicit
+env grid/n_apples in Stage 3 planner avoiding the frozen `s1` default-arg
+env bug; single-thread BLAS documented in protocol). Report
+`experiments/snake_sadl_stage3/report.md`, tests
+`tests/test_snake_stage3_artifacts.py`.
+
 ## Honest limits
 
 32-dim latent, ~200k params, toy 2D world — not a general world model.

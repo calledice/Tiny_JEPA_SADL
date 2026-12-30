@@ -1,0 +1,8 @@
+[s3] default_600                          control seed=411 pn=1.3203 pm=0.1595 h=9.36 br=0.00 plan=0.375 rand=0.667 val=0.174 (6.8+0.5+0.2s)
+[s3] default_600                          sadl    seed=411 pn=1.3220 pm=0.1612 h=9.51 br=0.83 plan=0.417 rand=0.667 val=0.164 (16.3+1.6+0.5s)
+[s3] default_2000                         control seed=411 pn=1.0726 pm=0.1428 h=11.50 br=0.00 plan=0.792 rand=0.667 val=0.244 (46.0+1.6+0.5s)
+[s3] default_2000                         sadl    seed=411 pn=1.0752 pm=0.1434 h=12.27 br=0.95 plan=0.542 rand=0.667 val=0.227 (55.3+1.6+0.5s)
+[s3] env_grid16                           control seed=411 pn=1.4283 pm=0.0950 h=6.44 br=0.00 plan=0.250 rand=0.458 val=0.251 (13.9+1.7+0.9s)
+[s3] env_grid16                           sadl    seed=411 pn=1.4299 pm=0.0950 h=6.50 br=0.54 plan=0.292 rand=0.458 val=0.268 (16.6+1.8+0.8s)
+[s3] expanded_residual_action_aux_600     control seed=411 pn=1.0144 pm=0.1393 h=14.88 br=0.00 plan=0.667 rand=0.667 val=0.091 (26.6+1.7+0.7s)
+[s3] expanded_residual_action_aux_600     sadl    seed=411 pn=1.0159 pm=0.1388 h=15.33 br=0.95 plan=0.875 rand=0.667 val=0.114 (32.1+1.8+0.6s)
