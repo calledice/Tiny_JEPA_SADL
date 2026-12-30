@@ -4,7 +4,7 @@ Pure numpy. Zero required dependencies. Pip-installable, ONNX-exportable.
 """
 
 from .model import TinyJEPA, to_patches, from_patches, one_hot
-from .envs import OrbyWorld, GymWrapper
+from .envs import OrbyWorld, SnakeWorld, GymWrapper
 from .hjepa import HierarchicalJEPA, train_slow_level
 from .planning import cem_plan
 from .sadl import (
@@ -19,6 +19,7 @@ __all__ = [
     "HierarchicalJEPA",
     "train_slow_level",
     "cem_plan",
+    "SnakeWorld",
     "OrbyWorld",
     "GymWrapper",
     "to_patches",

@@ -1,19 +1,22 @@
 """Environments for tiny-jepa.
 
-Ships the built-in OrbyWorld (dependency-free, numpy only) and a
-Gymnasium-compatible wrapper so the model plugs into standard RL workflows::
+Ships the built-in SnakeWorld (main environment: fixed apples, episode
+ends once all generated apples are eaten, no respawn), the legacy OrbyWorld
+(both dependency-free, numpy only) and a Gymnasium-compatible wrapper::
 
-    from tiny_jepa.envs import OrbyWorld, GymWrapper
+    from tiny_jepa.envs import SnakeWorld, OrbyWorld, GymWrapper
 
-    env = OrbyWorld(seed=0)          # raw: env.render() -> (32,32), env.step(a)
+    env = SnakeWorld(seed=0)         # raw: env.render() -> (32,32), env.step(a)
+    env = OrbyWorld(seed=0)          # legacy world, same interface
     gym_env = GymWrapper(seed=0)     # gymnasium API, if gymnasium installed
 """
 
 import numpy as np
 
 from ._orby import OrbyWorld  # noqa: F401  (re-exported)
+from ._snake import SnakeWorld  # noqa: F401  (re-exported)
 
-__all__ = ["OrbyWorld", "GymWrapper"]
+__all__ = ["SnakeWorld", "OrbyWorld", "GymWrapper"]
 
 
 class GymWrapper:

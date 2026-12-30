@@ -884,21 +884,46 @@ def _sample(d, B, rng, eat_frac=0.0):
     """d: dict of (N,T+1,32,32) frames, (N,T) actions, (N,T) shaped,
     (N,T) binary, (N,T+1,2) pellet_xy, (N,T+1,2) agent_xy."""
     N, T = d["frames"].shape[0], d["frames"].shape[1] - 1
-    eat_ep, eat_t = np.where(d["binary"] > 0.5)
+    valid = d.get("valid")
     n_eat = int(B * eat_frac)
     eps = np.empty(B, dtype=int)
     steps = np.empty(B, dtype=int)
-    if len(eat_ep) > 0 and n_eat > 0:
-        pick = rng.integers(len(eat_ep), size=n_eat)
-        eps[:n_eat] = eat_ep[pick]
-        steps[:n_eat] = eat_t[pick]
-    elif n_eat > 0:
-        # No reward transition in the data: fall back to random transitions
-        # instead of leaving these slots uninitialized (upstream bug).
-        eps[:n_eat] = rng.integers(N, size=n_eat)
-        steps[:n_eat] = rng.integers(T, size=n_eat)
-    eps[n_eat:] = rng.integers(N, size=B - n_eat)
-    steps[n_eat:] = rng.integers(T, size=B - n_eat)
+    if valid is None:
+        eat_ep, eat_t = np.where(d["binary"] > 0.5)
+        if len(eat_ep) > 0 and n_eat > 0:
+            pick = rng.integers(len(eat_ep), size=n_eat)
+            eps[:n_eat] = eat_ep[pick]
+            steps[:n_eat] = eat_t[pick]
+        elif n_eat > 0:
+            # No reward transition in the data: fall back to random
+            # transitions instead of leaving these slots uninitialized
+            # (upstream bug).
+            eps[:n_eat] = rng.integers(N, size=n_eat)
+            steps[:n_eat] = rng.integers(T, size=n_eat)
+        eps[n_eat:] = rng.integers(N, size=B - n_eat)
+        steps[n_eat:] = rng.integers(T, size=B - n_eat)
+    else:
+        # Variable-length episodes: sample only real transitions.  The
+        # valid=None path above is kept bitwise identical.
+        valid = np.asarray(valid, dtype=bool)
+        if valid.shape != (N, T):
+            raise ValueError(
+                f"valid mask shape {valid.shape} != {(N, T)}")
+        v_ep, v_t = np.where(valid)
+        if len(v_ep) == 0:
+            raise ValueError("valid mask has no True transitions")
+        eat_ep, eat_t = np.where((d["binary"] > 0.5) & valid)
+        if len(eat_ep) > 0 and n_eat > 0:
+            pick = rng.integers(len(eat_ep), size=n_eat)
+            eps[:n_eat] = eat_ep[pick]
+            steps[:n_eat] = eat_t[pick]
+        elif n_eat > 0:
+            pick = rng.integers(len(v_ep), size=n_eat)
+            eps[:n_eat] = v_ep[pick]
+            steps[:n_eat] = v_t[pick]
+        pick = rng.integers(len(v_ep), size=B - n_eat)
+        eps[n_eat:] = v_ep[pick]
+        steps[n_eat:] = v_t[pick]
     F, A, S, P, G = d["frames"], d["actions"], d["shaped"], d["pellet_xy"], d["agent_xy"]
     idx = (eps, steps)
     return (np.stack([F[e, t] for e, t in zip(eps, steps)]),
@@ -919,8 +944,29 @@ def _sample_seq(d, B, H, rng):
       sh/px/ax for the start timestep t (same semantics as _sample).
     """
     N, T = d["frames"].shape[0], d["frames"].shape[1] - 1
-    eps = rng.integers(N, size=B)
-    steps = rng.integers(T - H + 1, size=B)
+    valid = d.get("valid")
+    if valid is None:
+        eps = rng.integers(N, size=B)
+        steps = rng.integers(T - H + 1, size=B)
+    else:
+        valid = np.asarray(valid, dtype=bool)
+        if valid.shape != (N, T):
+            raise ValueError(
+                f"valid mask shape {valid.shape} != {(N, T)}")
+        n_win = T - H + 1
+        if n_win <= 0:
+            raise ValueError(
+                f"rollout_steps={H} exceeds episode length {T}")
+        windows = np.ones((N, n_win), dtype=bool)
+        for k in range(H):
+            windows &= valid[:, k:k + n_win]
+        ep_idx, t_idx = np.nonzero(windows)
+        if len(ep_idx) == 0:
+            raise ValueError(
+                f"no valid {H}-step windows in the data for valid mask")
+        pick = rng.integers(len(ep_idx), size=B)
+        eps = ep_idx[pick]
+        steps = t_idx[pick]
     F, A, S, P, G = d["frames"], d["actions"], d["shaped"], d["pellet_xy"], d["agent_xy"]
     return (np.stack([F[e, t] for e, t in zip(eps, steps)]),
             np.stack([A[e, t:t + H] for e, t in zip(eps, steps)]),
@@ -1194,9 +1240,16 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                   pred_action_swap=False, action_swap_weight=0.1,
                   action_swap_tau=1.0, pred_target="ema", action_bias=False,
-                  trainer_out=None, capacity="default"):
+                  trainer_out=None, capacity="default", valid=None):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
+
+    ``valid`` (optional bool array ``(N, T)``, default None) marks real
+    transitions for variable-length episodes (e.g. fixed-apple Snake, where
+    rows are padded after termination).  When given, single-step, reward and
+    rollout sampling draw only from valid transitions / windows; padded
+    rows are never sampled.  ``valid=None`` preserves the original behaviour
+    bitwise.
 
     ``pred_sigreg_weight`` / ``pred_sadl_weight`` optionally apply SIGReg /
     SADL to the predictor's H_pred -> Z_pred sites (no new parameters,
@@ -1258,6 +1311,14 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
          "binary": (shaped > 0.5).astype(np.float32),
          "pellet_xy": np.asarray(pellet_xy, dtype=np.float32),
          "agent_xy": np.asarray(agent_xy, dtype=np.float32)}
+    if valid is not None:
+        valid = np.asarray(valid, dtype=bool)
+        if valid.shape != (N, T1 - 1):
+            raise ValueError(
+                f"valid mask shape {valid.shape} != {(N, T1 - 1)}")
+        if not valid.any():
+            raise ValueError("valid mask has no True transitions")
+        d["valid"] = valid
     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed,
                      pred_residual=pred_residual, action_bias=action_bias,
                      capacity=capacity)
