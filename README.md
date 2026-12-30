@@ -50,7 +50,7 @@ Try it with zero installs: [![Open In Colab](https://colab.research.google.com/a
 | `TinyJEPA` | `encode` / `imagine` / `decode` / `dream` / `perceive_pellet` / `predict_reward` / `plan` / `save` / `load` |
 | `train` | `train_on_env` (built-in world), `train_on_data` (your own trajectories) |
 | `export_onnx` | Bit-accurate ONNX export for any runtime |
-| `envs` | `OrbyWorld` (built-in 2D world) + `GymWrapper` |
+| `envs` | `SnakeWorld` (main: fixed apples, 8x8/32x32, 4 actions) + `OrbyWorld` (legacy 2D world) + `GymWrapper` |
 | `checkpoints/orby_v1.npz` | Pretrained: ~8.6 pellets/episode vs ~0.2 random |
 | `challenges/` | Quests. Start here if you want to make your mark |
 | `tiny_jepa/bench` | **tiny-spatial**: 5-probe spatial-intelligence benchmark (SPEC.md) |
@@ -1168,6 +1168,55 @@ log `run.log`, figure `action_swap_weight_sweep.png`, tables
 `tests/test_sadl_action_swap_weight_sweep.py` and
 `tests/test_sadl_action_swap_weight_sweep_artifacts.py`. Stage-1/2/3/4/5 frozen
 results unchanged.
+
+### Snake main environment — fixed-apple SnakeWorld + Stage 1 SADL comparison (seeds 201–210)
+
+The project's main environment is now `SnakeWorld` (`tiny_jepa/_snake.py`,
+pure numpy): 8×8 board rendered to 32×32 float32, 4 absolute actions
+(0=up, 1=down, 2=left, 3=right; reversal ignored), initial length 3, and
+`n_apples=5` apples generated once at reset on free cells. Apples never
+respawn: eating one removes it, and the episode ends when **all generated
+apples are eaten** (`done_reason="all_apples"`) or on a wall/self collision
+(`"wall"`/`"self"`). `collect_episodes` returns Orby-compatible keys plus
+`valid (N,T)` (True only for real transitions), padding (repeated last frame,
+action 0, reward 0), and state labels (`head_rc`, `dir_rc`, `length`,
+`nearest_apple_rc`, `apples_left`). `train_on_data(..., valid=...)` samples
+only valid transitions/windows; `valid=None` keeps the old path bitwise
+unchanged.
+
+Pre-registered Stage 1 (`experiments/snake_sadl_stage1/`, 10 seeds 201–210,
+600 steps, batch 128, 128×32 train / 32×32 held-out episodes, greedy_prob
+0.8, paper Table 7 geometry arms baseline / SIGReg / SIGReg+SADL):
+**verdict `SNAKE_SADL_NO_STABLE_PRED_NORM_IMPROVEMENT`**. Integration passed
+(17 healthcheck self-checks, healthcheck seed 201 vs formal seed 201 exact
+after excluding timing, `tests/test_snake.py`). Bridge precheck: SADL was
+active in 9/10 training seeds (mean 42.08% of steps, `sadl_gap` max mean
+0.2269 ↑) and still active at eval in 4/10 seeds (203/205/207/208). Primary
+`sigreg_sadl` vs `sigreg` on `pred_norm_mse ↓`: 1.1838 → 1.1824 (+0.00137,
+5/10 improved, 4/10 worsened, 1 tie, exact one-sided p = 0.1387, not
+stable). SADL vs SIGReg moves representation/capacity slightly (`h_effective_rank ↑`
+8.0559 → 8.1454, 8/10, p = 0.0039; `k_exc ↑` 0.2798 → 0.2818, 9/10,
+p = 0.0020; `z_effective_rank ↑` 3.9622 → 3.9853, 7/10, p = 0.0293) but not
+`pred_mse_1step ↓` (0.1617 → 0.1619, 2/10 improved) or planning. SIGReg vs
+baseline repairs collapse/capacity (`h_effective_rank ↑` 6.9047 → 8.0559,
+10/10; `z_effective_rank ↑` 3.5143 → 3.9622, 9/10; `q ↑` 0.0489 → 0.2642,
+10/10; `k_exc ↑` 0.2487 → 0.2798, 10/10; `pred_mse_1step ↓` 0.1817 → 0.1617,
+10/10) yet `pred_norm_mse ↓` is slightly worse (1.1668 → 1.1838, 2/10
+improved) because `copy_latent_mse_1step ↓` drops more (0.1557 → 0.1362).
+Planning is descriptive only and not usable yet: latent-value CEM eats
+0.5417/0.5750/0.5417 apples per episode (baseline/SIGReg/SADL, ↑), success
+0%, below the fixed random reference 0.6667 and far below privileged greedy
+5.0 (all 24 planning episodes; 32-step cap). Linear probes: head row/col
+R²≈0.62 on H/Z, direction R²≈0.02, so representation health did not become
+downstream task capability. Post-registration fix disclosed: the original
+`compute_contrasts` swapped treatment/reference arguments; corrected
+contrasts were recomputed from the frozen raw runs by
+`experiments/snake_sadl_stage1/make_summary.py` (original block kept as
+`contrasts_original_swapped_args`); verdict is unchanged. Raw results
+`experiments/snake_sadl_stage1/results.json`, report `report.md`, tests
+`tests/test_snake_stage1_artifacts.py`. Next stage should address the
+predictor bottleneck (`pred_norm_mse > 1`, action-explained variance ≈4–5%)
+before re-testing SADL task effect.
 
 ## Honest limits
 

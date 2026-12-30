@@ -1,0 +1,4 @@
+sigreg_sadl_vs_sigreg: pred_norm_mse improved=5/4/1 mean_diff=+0.00137 p=0.1387 stable=False | planning_apples improved=4/3/3 mean_diff=-0.0333 p=0.7969 stable=False
+sigreg_sadl_vs_baseline: pred_norm_mse improved=2/8/0 mean_diff=-0.01563 p=0.9883 stable=False | planning_apples improved=4/6/0 mean_diff=+0.0000 p=0.5254 stable=False
+sigreg_vs_baseline: pred_norm_mse improved=2/8/0 mean_diff=-0.01700 p=0.9883 stable=False | planning_apples improved=7/3/0 mean_diff=+0.0333 p=0.3369 stable=False
+verdict: SNAKE_SADL_NO_STABLE_PRED_NORM_IMPROVEMENT
