@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模型结构对比：Tiny_JEPA_SADL vs snake_world_model</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 18px 34px;
+    background: #f8fafc; color: #0f172a;
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #64748b; font-size: 12.5px; margin: 0 0 18px; }
+  h2 { font-size: 15px; margin: 26px 0 8px; padding-left: 8px; border-left: 4px solid #0284c7; }
+  h2.b { border-left-color: #db2777; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px; overflow-x: auto; }
+  svg { display: block; width: 100%; height: auto; min-width: 900px; }
+  .t { font: 600 14px system-ui, "Microsoft YaHei", sans-serif; fill: #0f172a; }
+  .ttl { font: 700 17px system-ui, "Microsoft YaHei", sans-serif; fill: #0f172a; }
+  .s { font: 400 11.5px system-ui, "Microsoft YaHei", sans-serif; fill: #334155; }
+  .n { font: 400 10.5px system-ui, "Microsoft YaHei", sans-serif; fill: #64748b; }
+  .mk { font: 600 11.5px system-ui, "Microsoft YaHei", sans-serif; fill: #475569; }
+  .arr { stroke: #475569; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+  .arrh { stroke: #ea580c; stroke-width: 2; fill: none; marker-end: url(#arrh); }
+  .arrz { stroke: #7c3aed; stroke-width: 2; fill: none; marker-end: url(#arrz); }
+  .lineh { stroke: #ea580c; stroke-width: 2; fill: none; }
+  .linez { stroke: #7c3aed; stroke-width: 2; fill: none; }
+  .g { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.5; }
+  .enc { fill: #e0f2fe; stroke: #0284c7; stroke-width: 1.5; }
+  .hbox { fill: #ffedd5; stroke: #ea580c; stroke-width: 2; }
+  .zbox { fill: #ede9fe; stroke: #7c3aed; stroke-width: 2; }
+  .pred { fill: #fef3c7; stroke: #d97706; stroke-width: 1.5; }
+  .head { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.5; }
+  .reg { fill: #fce7f3; stroke: #db2777; stroke-width: 1.5; }
+  .loss { fill: #fee2e2; stroke: #dc2626; stroke-width: 1.5; }
+  .down { fill: #ccfbf1; stroke: #0d9488; stroke-width: 1.5; }
+  .note { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .ema { fill: #f5f3ff; stroke: #9333ea; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .opt { fill: #fffbeb; stroke: #d97706; stroke-width: 1.3; stroke-dasharray: 5 4; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; background: #fff; }
+  th, td { border: 1px solid #e2e8f0; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; }
+  td.k { width: 150px; font-weight: 600; background: #f8fafc; }
+  code { font-family: Consolas, "SF Mono", Menlo, monospace; font-size: 11.5px; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Tiny_JEPA_SADL 与 snake_world_model 模型结构图</h1>
+<p class="sub">依据本地代码读取（2026-12-30）：<code>tiny_jepa/{model,sadl,sigreg,train,planning_latent,ppo,hjepa}.py</code> 与 <code>snake_world_model/ResearchSpace/snake_world_model/src/{models,train_world_model,ppo}.py</code>。橙色 = H 站点，紫色 = Z 站点。</p>
+
+<!-- ===================== 共享 marker 定义 ===================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <marker id="arrh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="arrz" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+  </defs>
+</svg>
+
+<h2>① Tiny_JEPA_SADL —— TinyJEPA 世界模型（纯 NumPy，default 配置）</h2>
+<div class="card">
+<svg viewBox="0 0 1200 1000" role="img" aria-label="Tiny_JEPA_SADL 模型结构图">
+  <!-- title -->
+  <text class="ttl" x="20" y="28">Tiny_JEPA_SADL · TinyJEPA（纯 NumPy）</text>
+  <text class="n" x="1180" y="28" text-anchor="end">SnakeWorld 主线：32×32 画布、8×8 棋盘、4 动作、5 个固定苹果</text>
+
+  <!-- input -->
+  <rect class="g" x="20" y="60" width="200" height="72" rx="10"/>
+  <text class="t" x="32" y="84">输入帧 x_t</text>
+  <text class="s" x="32" y="102">32×32 灰度 → 8×8 patch</text>
+  <text class="s" x="32" y="118">to_patches → 1024 维</text>
+  <path class="arr" d="M220,101 L272,101"/>
+
+  <!-- encoder group -->
+  <rect class="enc" x="260" y="44" width="570" height="120" rx="12"/>
+  <text class="t" x="274" y="63">Encoder MLP θ_enc（default: 1024→128→64→32；expanded: 1024→256→128→32）</text>
+  <rect class="enc" x="275" y="72" width="125" height="58" rx="8"/>
+  <text class="t" x="337" y="96" text-anchor="middle">Linear+ReLU</text>
+  <text class="s" x="337" y="116" text-anchor="middle">1024 → 128</text>
+  <path class="arr" d="M400,101 L417,101"/>
+  <rect class="hbox" x="420" y="72" width="160" height="58" rx="8"/>
+  <text class="t" x="500" y="96" text-anchor="middle">Linear + ReLU</text>
+  <text class="s" x="500" y="116" text-anchor="middle">128 → 64 = H</text>
+  <path class="arr" d="M580,101 L597,101"/>
+  <rect class="zbox" x="600" y="72" width="135" height="58" rx="8"/>
+  <text class="t" x="667" y="96" text-anchor="middle">Linear</text>
+  <text class="s" x="667" y="116" text-anchor="middle">64 → 32 = Z</text>
+  <path class="arr" d="M735,101 L857,101"/>
+  <text class="n" x="274" y="156">H = 编码器最后隐藏激活（post-ReLU，64 维）；Z = 投影输出（32 维）；encode_with_hidden 同时返回 H、Z</text>
+
+  <!-- predictor -->
+  <rect class="pred" x="860" y="44" width="330" height="108" rx="10"/>
+  <text class="t" x="876" y="64">Predictor P_φ(z_t, a_t)</text>
+  <text class="s" x="876" y="82">concat[z_t ; one_hot(a_t)] → 37 维</text>
+  <text class="s" x="876" y="98">37 → 64 → 32 = ẑ_{t+1}（Z_pred）</text>
+  <text class="s" x="876" y="114">可选 residual：ẑ = z_t + MLP(z_t, a_t)</text>
+  <text class="s" x="876" y="130">　+action_bias：Δ = MLP + E[a_t]</text>
+  <text class="s" x="876" y="146">H_pred = 预测器隐藏激活（64）</text>
+
+  <!-- EMA target -->
+  <rect class="ema" x="860" y="162" width="330" height="60" rx="10"/>
+  <text class="t" x="876" y="182">EMA 目标编码器 θ̄（ema=0.99, stop-grad）</text>
+  <text class="s" x="876" y="200">下一帧 x_{t+1} → θ̄ → z⁺_{t+1}</text>
+  <text class="s" x="876" y="215">作为 L_pred 的回归目标（不回传梯度）</text>
+
+  <!-- optional predictor geometry -->
+  <rect class="opt" x="860" y="238" width="330" height="152" rx="10"/>
+  <text class="t" x="876" y="258">可选：predictor 侧几何 / 辅助目标</text>
+  <text class="s" x="876" y="276">pred_sigreg / pred_sadl @ (H_pred, ẑ)</text>
+  <text class="s" x="876" y="292">或残差站点 Δ（pred_residual + site=residual）</text>
+  <text class="s" x="876" y="308">rollout：H 步展开 MSE（沿时间反传）</text>
+  <text class="s" x="876" y="324">action_swap：InfoNCE 判别真实动作</text>
+  <text class="s" x="876" y="340">action_aux：由 H_pred 分类 a_t</text>
+  <text class="s" x="876" y="356">variance / action_bias / capacity 等开关</text>
+  <path class="arr" d="M872,152 L852,160 L852,236 L858,244"/>
+
+  <!-- heads -->
+  <rect class="head" x="20" y="240" width="210" height="100" rx="10"/>
+  <text class="t" x="34" y="260">Reward head</text>
+  <text class="s" x="34" y="278">输入 concat[z_t ; a_t]（37）</text>
+  <text class="s" x="34" y="294">37 → 64 → 1 → r̂_t</text>
+  <text class="s" x="34" y="312">损失：MSE vs shaped reward</text>
+
+  <rect class="head" x="245" y="240" width="210" height="100" rx="10"/>
+  <text class="t" x="259" y="260">Decoder</text>
+  <text class="s" x="259" y="278">32 → 64 → 1024 → 32×32 重建</text>
+  <text class="s" x="259" y="294">损失：pellet 加权 MSE</text>
+  <text class="s" x="259" y="312">用于 dream / 可视化</text>
+
+  <rect class="head" x="470" y="240" width="165" height="100" rx="10"/>
+  <text class="t" x="484" y="260">Pellet head</text>
+  <text class="s" x="484" y="278">32 → 32 → 2</text>
+  <text class="s" x="484" y="294">感知苹果 (x,y) 像素</text>
+  <text class="s" x="484" y="312">MSE 辅助定位</text>
+
+  <rect class="head" x="650" y="240" width="165" height="100" rx="10"/>
+  <text class="t" x="664" y="260">Agent head</text>
+  <text class="s" x="664" y="278">32 → 32 → 2</text>
+  <text class="s" x="664" y="294">感知蛇头 (x,y) 像素</text>
+  <text class="s" x="664" y="312">MSE（辅助）</text>
+
+  <!-- Z bus -->
+  <path class="linez" d="M667,130 L667,205"/>
+  <path class="linez" d="M125,205 L838,205"/>
+  <path class="linez" d="M125,205 L125,238"/>
+  <path class="linez" d="M350,205 L350,238"/>
+  <path class="linez" d="M552,205 L552,238"/>
+  <path class="linez" d="M732,205 L732,238"/>
+  <path class="arrz" d="M838,205 L838,398"/>
+  <text class="mk" x="596" y="199" text-anchor="end" style="fill:#7c3aed">Z 总线（SADL 容量项中 detach；SIGReg 有梯度）</text>
+
+  <!-- H path -->
+  <path class="lineh" d="M500,130 L500,185 L12,185 L12,470 L18,470"/>
+  <text class="mk" x="470" y="179" style="fill:#ea580c">H</text>
+
+  <!-- SADL box -->
+  <rect class="reg" x="20" y="400" width="550" height="170" rx="10"/>
+  <text class="t" x="36" y="422">② 供给侧 · SADL 桥（sadl.py）—— 梯度只写 H</text>
+  <text class="s" x="36" y="442">F_exc(H)：H 的相对激励容量；F_tr(H, sg Z)：finite-SNR canonical capacity</text>
+  <text class="s" x="36" y="460">k = min(F_exc(H), F_tr(H, sg Z))　　　　　（Eq. 8，自动取 min-cut）</text>
+  <text class="s" x="36" y="478">q = q_reg^{0.5} · q_exc^{0.5}（Z 侧需求，全部 detach）</text>
+  <text class="s" x="36" y="496">S = [log(q + ε) − log(k + ε)]_+²　　　（Eq. 9，单边；缺口为 0 时无梯度）</text>
+  <text class="s" x="36" y="514">参数：ridge=1e-3, snr=9.0, α=0.5, ε=1e-6；loss 项 = λ_S·S（λ_S 默认 0.01）</text>
+  <text class="s" x="36" y="532">不新增参数；不改变 checkpoint 键；Z 只接收任务梯度 + SIGReg 梯度</text>
+  <text class="n" x="36" y="554">论文 v2 与官方代码在容量分母 / 需求平滑上有差异，可切换（默认 paper）</text>
+
+  <!-- SIGReg box -->
+  <rect class="reg" x="590" y="400" width="290" height="170" rx="10"/>
+  <text class="t" x="606" y="422">① 需求侧 · SIGReg（sigreg.py）</text>
+  <text class="s" x="606" y="442">Z → 256 个随机投影方向 → 特征函数</text>
+  <text class="s" x="606" y="458">匹配 N(0, I)，得 D(Z)</text>
+  <text class="s" x="606" y="476">D(0) = 全零输入的参考值</text>
+  <text class="s" x="606" y="494">q_reg = clip(1 − D(Z)/D(0), 0, 1)</text>
+  <text class="s" x="606" y="512">q_exc = F_exc(Z)（Z 的相对激励容量）</text>
+  <text class="s" x="606" y="530">q = sqrt(q_reg · q_exc)（α = 0.5）</text>
+  <text class="s" x="606" y="548">loss 项 = λ_D · D(Z)</text>
+  <text class="n" x="606" y="564">梯度经 Z → encoder</text>
+
+  <!-- interface notes -->
+  <rect class="note" x="900" y="400" width="280" height="170" rx="10"/>
+  <text class="t" x="916" y="422">接口要点</text>
+  <text class="s" x="916" y="442">encode_with_hidden → (H, Z)</text>
+  <text class="s" x="916" y="460">predict_with_hidden → (H_pred, ẑ)</text>
+  <text class="s" x="916" y="478">SADL 只向 H 写梯度；Z 只受普通</text>
+  <text class="s" x="916" y="494">任务梯度 + SIGReg 梯度</text>
+  <text class="s" x="916" y="512">SnakeWorld：n_actions=4 →</text>
+  <text class="s" x="916" y="528">pred / reward 输入 36 维</text>
+  <text class="s" x="916" y="546">default 约 219k 参数；</text>
+  <text class="s" x="916" y="562">expanded 加宽隐藏层：256→128</text>
+
+  <!-- arrows into loss -->
+  <path class="arr" d="M295,570 L295,607"/>
+  <path class="arr" d="M735,570 L735,607"/>
+
+  <!-- loss bar -->
+  <rect class="loss" x="20" y="610" width="1160" height="110" rx="10"/>
+  <text class="t" x="36" y="632">总损失（train.py _Trainer.step，按开关组合）</text>
+  <text class="s" x="36" y="652">L = L_pred(ẑ_{t+1}, sg z⁺_{t+1}) + w_r·L_reward + w_dec·L_dec + w_pel·L_pellet + w_agt·L_agent + λ_D·SIGReg(Z) + λ_S·SADL(H, sg Z)</text>
+  <text class="s" x="36" y="670">L_pred = mean‖P_φ(z_t, a_t) − 目标‖²；目标默认来自 EMA 编码器（可切 online stop-grad 的 z_{t+1}）</text>
+  <text class="s" x="36" y="688">可选：rollout 多步 · action_swap InfoNCE · action_aux CE · variance 下限 · predictor 侧 SIGReg/SADL · capacity=expanded / pred_residual / action_bias</text>
+  <text class="n" x="36" y="708">Snake 主线 Stage 1–3：default 结构、pred_residual=False、600 步、batch 128、lr 3e-4；仅切换 SIGReg / SADL 权重做对照</text>
+
+  <!-- downstream -->
+  <rect class="down" x="20" y="750" width="380" height="212" rx="10"/>
+  <text class="t" x="36" y="772">下游 ① 潜空间 CEM 规划 plan_latent_cem</text>
+  <text class="s" x="36" y="792">z_0 = Encoder(x_0)；采样 K 条候选动作序列</text>
+  <text class="s" x="36" y="810">ẑ_t = Predictor(ẑ_{t−1}, a_t)（潜空间想象 H 步）</text>
+  <text class="s" x="36" y="828">打分 score = f(ẑ_0 … ẑ_H)：</text>
+  <text class="s" x="36" y="846">· LatentValue V(z)：32 → 64 → 1（逐 z 估值）</text>
+  <text class="s" x="36" y="864">· reward head R(ẑ, a)（可 + β·V）/ z_goal 距离</text>
+  <text class="s" x="36" y="882">· collision head 惩罚（可选）</text>
+  <text class="s" x="36" y="900">→ 选最高分序列的首动作执行</text>
+  <text class="n" x="36" y="924">OrbyWorld（5 动作）为主；完整选项见 planning_latent.py</text>
+
+  <rect class="down" x="420" y="750" width="380" height="212" rx="10"/>
+  <text class="t" x="436" y="772">下游 ② PPO ActorCritic（Snake 策略）</text>
+  <text class="s" x="436" y="792">frame → 共享 Encoder MLP [1024,128,64,32] → z(32)</text>
+  <text class="s" x="436" y="810">actor：32 → 128 → Tanh → 4（动作 logits）</text>
+  <text class="s" x="436" y="828">critic：32 → 128 → Tanh → 1（状态价值 V）</text>
+  <text class="s" x="436" y="846">编码器可冻结，或随 PPO 微调（正交初始化）</text>
+  <text class="s" x="436" y="864">环境 SnakeWorld：32×32 画布，8×8 棋盘</text>
+  <text class="s" x="436" y="882">4 个固定苹果（不重生，吃完即胜），4 动作</text>
+  <text class="s" x="436" y="900">Stage 1–3：SADL on/off 训练世界模型后接 PPO</text>
+  <text class="n" x="436" y="924">examples/snake_sadl_stage*.py · Stage 1 报告见 experiments/</text>
+
+  <rect class="down" x="820" y="750" width="360" height="212" rx="10"/>
+  <text class="t" x="836" y="772">下游 ③ HierarchicalJEPA（慢层）</text>
+  <text class="s" x="836" y="792">冻结的 fast TinyJEPA（编码器 + Predictor）</text>
+  <text class="s" x="836" y="810">每 K=8 步：s = mean(z_t … z_{t+K−1})（32 维）</text>
+  <text class="s" x="836" y="828">slow_fwd：[s(32) ; g(2)] → 64 → 2（xy）</text>
+  <text class="s" x="836" y="846">预测“朝子目标 g 走 K 步后的位置”</text>
+  <text class="s" x="836" y="864">选子目标：苹果可见时=苹果；否则=新奇区域</text>
+  <text class="s" x="836" y="882">快层：贪心 1 步朝子目标 + 事件驱动重规划</text>
+  <text class="n" x="836" y="906">与 TinyJEPA 接口兼容（重写 plan），纯 NumPy</text>
+  <text class="n" x="836" y="924">OrbyWorld / TwoRoomWorld 场景</text>
+
+  <text class="n" x="20" y="992">代码来源：tiny_jepa/model.py · train.py · sadl.py · sigreg.py · planning_latent.py · ppo.py · hjepa.py（2026-12-30 读取）</text>
+</svg>
+</div>
+
+<h2 class="b">② snake_world_model —— PyTorch JEPA 世界模型 + PPO（10×10 Snake）</h2>
+<div class="card">
+<svg viewBox="0 0 1240 1000" role="img" aria-label="snake_world_model 模型结构图">
+  <text class="ttl" x="20" y="28">snake_world_model · PyTorch JEPA + PPO</text>
+  <text class="n" x="1220" y="28" text-anchor="end">10×10 棋盘 · 4 个固定苹果 · 4 动作 · 7 通道观测</text>
+
+  <!-- input -->
+  <rect class="g" x="20" y="75" width="180" height="85" rx="10"/>
+  <text class="t" x="34" y="97">观测 x_t</text>
+  <text class="s" x="34" y="115">7×10×10 二值通道</text>
+  <text class="s" x="34" y="131">身体·头·苹果·4 朝向</text>
+  <text class="s" x="34" y="147">动作 4：上/下/左/右</text>
+  <path class="arr" d="M200,117 L227,117"/>
+
+  <!-- encoder -->
+  <rect class="enc" x="215" y="55" width="640" height="120" rx="12"/>
+  <text class="t" x="229" y="74">Encoder（CNN，dim=128；输出 h 也是 SADL 的供给站点）</text>
+  <rect class="enc" x="230" y="86" width="140" height="68" rx="8"/>
+  <text class="t" x="300" y="105" text-anchor="middle">Conv 7→32</text>
+  <text class="s" x="300" y="122" text-anchor="middle">k3 p1 · GN(4) · ReLU</text>
+  <text class="s" x="300" y="140" text-anchor="middle">10×10</text>
+  <path class="arr" d="M370,120 L377,120"/>
+  <rect class="enc" x="380" y="86" width="140" height="68" rx="8"/>
+  <text class="t" x="450" y="105" text-anchor="middle">Conv 32→64</text>
+  <text class="s" x="450" y="122" text-anchor="middle">k3 s2 · GN(8) · ReLU</text>
+  <text class="s" x="450" y="140" text-anchor="middle">5×5</text>
+  <path class="arr" d="M520,120 L527,120"/>
+  <rect class="enc" x="530" y="86" width="140" height="68" rx="8"/>
+  <text class="t" x="600" y="105" text-anchor="middle">Conv 64→96</text>
+  <text class="s" x="600" y="122" text-anchor="middle">k3 s2 · GN(8) · ReLU</text>
+  <text class="s" x="600" y="140" text-anchor="middle">3×3 → AvgPool 1×1</text>
+  <path class="arr" d="M670,120 L677,120"/>
+  <rect class="hbox" x="680" y="86" width="160" height="68" rx="8"/>
+  <text class="t" x="760" y="105" text-anchor="middle">Flatten → Linear 96→128</text>
+  <text class="s" x="760" y="122" text-anchor="middle">LayerNorm</text>
+  <text class="s" x="760" y="140" text-anchor="middle">h（128）</text>
+  <path class="arr" d="M840,112 L892,112"/>
+
+  <!-- projector -->
+  <rect class="zbox" x="895" y="60" width="325" height="100" rx="10"/>
+  <text class="t" x="911" y="82">Projector</text>
+  <text class="s" x="911" y="100">Linear 128→128 → GELU → Linear 128→128</text>
+  <text class="s" x="911" y="116">→ BatchNorm1d(128)</text>
+  <text class="s" x="911" y="134">z（128；SADL / SIGReg 的读出端）</text>
+
+  <!-- z bus -->
+  <path class="linez" d="M1057,160 L1057,213"/>
+  <path class="linez" d="M40,190 L1057,190"/>
+  <path class="arrz" d="M40,190 L40,213"/>
+  <path class="linez" d="M40,190 L10,190 L10,560"/>
+  <path class="arrz" d="M10,560 L18,560"/>
+  <text class="mk" x="14" y="205" style="fill:#7c3aed">Z</text>
+  <text class="mk" x="1047" y="184" text-anchor="end" style="fill:#7c3aed">Z 总线（容量项中 detach；SIGReg 有梯度）</text>
+
+  <!-- heads -->
+  <rect class="head" x="20" y="215" width="560" height="130" rx="10"/>
+  <text class="t" x="36" y="237">读出 / 预测头（读 z）</text>
+  <text class="s" x="36" y="257">Reward head：Linear(128→128) → SiLU → Linear(128→1) → r̂_t</text>
+  <text class="s" x="36" y="275">Done head：Linear(128→128) → SiLU → Linear(128→1) → d̂_t</text>
+  <text class="s" x="36" y="295">损失：MSE(r̂, reward) + MSE(d̂, done)</text>
+  <text class="s" x="36" y="313">权重：0.5·L_reward + 0.5·L_done</text>
+
+  <!-- predictor -->
+  <rect class="pred" x="620" y="215" width="600" height="130" rx="10"/>
+  <text class="t" x="636" y="237">Predictor P_φ(z_t, a_t) → ẑ_{t+1}</text>
+  <text class="s" x="636" y="257">a_t = Embedding(4, 32)</text>
+  <text class="s" x="636" y="275">[z_t ; a_t]（160）→ Linear 256 → SiLU → Linear 256 → SiLU → Linear 128 = Δ</text>
+  <text class="s" x="636" y="293">ẑ_{t+1} = LayerNorm(z_t + Δ)　（残差连接）</text>
+  <text class="s" x="636" y="313">预测目标：窗口内下一帧的 z_{t+1}（detach）</text>
+
+  <!-- loss bar -->
+  <rect class="loss" x="20" y="375" width="1200" height="72" rx="10"/>
+  <text class="t" x="36" y="396">总损失（窗口 T=8；一次前向得 h, z ∈ R^{B×T×128}）</text>
+  <text class="s" x="36" y="416">L = ‖ẑ_{t+1} − sg(z_{t+1})‖² + 0.5·L_reward + 0.5·L_done + λ_SIG·SIGReg(z)·(256/B) + λ_SADL·L_SADL(h, z)</text>
+  <text class="s" x="36" y="434">λ_SIG=0.015, λ_SADL=0.01, ridge=1e-3, snr=9, α=0.5；×256/B 为上游全局 batch=256 校准；关掉 --use-sadl 时 bridge 乘 0</text>
+
+  <!-- SIGReg box -->
+  <rect class="reg" x="20" y="480" width="575" height="220" rx="10"/>
+  <text class="t" x="36" y="502">① 需求侧 · SIGReg（knots=17, num_proj=256）+ 相对激励容量</text>
+  <text class="s" x="36" y="524">输入 z [B,T,D]；按时间步做 256 个随机方向的 cos/sin 特征匹配 N(0,I)</text>
+  <text class="s" x="36" y="544">D0 = SIGReg(0)；q_reg = clip(1 − SIGReg(z)/D0, 0, 1)</text>
+  <text class="s" x="36" y="564">q_exc = F_exc(z)：relative excitation capacity = logdet(I + γ·Σ_z / e_z)</text>
+  <text class="s" x="36" y="584">q = q_reg^{1−α} · q_exc^{α} = sqrt(q_reg · q_exc)　（官方代码写法）</text>
+  <text class="s" x="36" y="604">loss 项 = λ_SIG · SIGReg(z) × 256/B</text>
+  <text class="s" x="36" y="624">SIGReg 梯度经 z → projector → encoder</text>
+  <text class="s" x="36" y="644">容量项里 h、z 展平为 [B·T, 128]（D_h = D_z = 128）</text>
+  <text class="n" x="36" y="668">与 Tiny_JEPA_SADL 的差异：这里 h 与 z 同为 128 维，Projector 末尾是 BatchNorm1d</text>
+  <text class="n" x="36" y="686">（SADL 论文针对的关键结构：BN 让 z 看起来被约束，而 h 的共享分量仍可坍缩）</text>
+
+  <!-- SADL box -->
+  <rect class="reg" x="620" y="480" width="600" height="220" rx="10"/>
+  <text class="t" x="636" y="502">② 供给侧 · SADL 桥（SADLRegularizer，reference_excitation_free_energy）</text>
+  <text class="s" x="636" y="524">F_exc(h)：relative excitation capacity of h = logdet(I + γ·Σ_h / e_h)</text>
+  <text class="s" x="636" y="544">F_tr(h, sg z)：finite-SNR canonical capacity，K = A_h^{-1/2} Σ_hz A_z^{-1/2}</text>
+  <text class="s" x="636" y="564">k = min(F_exc(h), F_tr)　（min-cut；z 在容量项中 detach）</text>
+  <text class="s" x="636" y="584">q_tgt = q（由 SIGReg 需求与 z 的激励容量合成）</text>
+  <text class="s" x="636" y="604">L_SADL = [log(q_tgt + ε) − log(k + ε)]_+²　（单边；q ≤ k 时无梯度）</text>
+  <text class="s" x="636" y="624">梯度只写入 encoder 的 h；不改 projector 的普通梯度；无新增参数</text>
+  <text class="s" x="636" y="644">snr=9, ridge=1e-3, eps=1e-6, demand_alpha=0.5</text>
+  <text class="n" x="636" y="668">与上游 CanonicalCapacityMatching 逐项数值一致（tests/test_invariants.py）</text>
+  <text class="n" x="636" y="686">stress 协议下 SADL 对坍缩有明显修复（h 有效秩 6.5 → 9.3 量级）</text>
+
+  <!-- H path -->
+  <path class="lineh" d="M760,86 L760,42 L1232,42 L1232,560 L1222,560"/>
+  <text class="mk" x="770" y="36" style="fill:#ea580c">H（来自 encoder 的 h）</text>
+
+  <!-- PPO -->
+  <rect class="down" x="20" y="740" width="1200" height="215" rx="10"/>
+  <text class="t" x="36" y="764">下游控制 · PPO ActorCritic（src/ppo.py，PyTorch）</text>
+  <text class="s" x="36" y="786">obs 7×10×10 → Encoder（与 world model 同一 CNN 结构，dim=128）→ h</text>
+  <text class="s" x="36" y="806">actor：Linear 128→128 → Tanh → Linear 128→4（logits，正交初始化，输出增益 0.01）</text>
+  <text class="s" x="36" y="826">critic：Linear 128→128 → Tanh → Linear 128→1（V，正交初始化，输出增益 1.0）</text>
+  <text class="s" x="36" y="846">三种初始化：scratch PPO / 冻结 world-model encoder / PPO 微调 encoder（encoder lr 1e-4）</text>
+  <text class="s" x="36" y="866">环境：10×10 蛇，每局 4 个固定苹果（不重生，吃完即胜），最大 120 步，距离势函数 shaping=0.2</text>
+  <text class="s" x="36" y="886">训练：每局随机苹果布局 + 苹果数课程（1→4）；评测：30 个留出布局（90–119）× 2 = 60 局，确定性 argmax</text>
+  <text class="s" x="36" y="906">对照：standard（batch 64, lr 1e-3, warmup 100, 1200 步）vs stress（batch 16, lr 3e-3, 无 warmup, 800 步）× SADL on/off × 3 seeds</text>
+  <text class="n" x="36" y="930">World model 数据：22 万条离线 transition（随机 + 启发式采集），窗口 T=8；stressed 区间 SADL 把微调后成功率 8.9% → 24.4%</text>
+
+  <text class="n" x="20" y="990">代码来源：ResearchSpace/snake_world_model/src/models.py · train_world_model.py · ppo.py；数值见 REPORT.md（2026-12-30 读取）</text>
+</svg>
+</div>
+
+<h2>两项目结构对照</h2>
+<table>
+  <tr><th>维度</th><th>Tiny_JEPA_SADL（当前仓库，feature/sadl）</th><th>snake_world_model（ResearchSpace，PyTorch）</th></tr>
+  <tr><td class="k">框架 / 环境</td><td>纯 NumPy，零依赖；主环境 <code>SnakeWorld</code>（32×32 画布、8×8 棋盘、5 固定苹果、4 动作），旧环境 <code>OrbyWorld</code>（5 动作）</td><td>PyTorch；10×10 棋盘、4 固定苹果、7×10×10 one-hot 观测、4 动作</td></tr>
+  <tr><td class="k">编码器</td><td>MLP <code>1024→128→64→32</code>（expanded 为 256→128）；H 是 64 维隐藏激活，Z 是 32 维投影</td><td>CNN：Conv 7→32→64→96（GN+ReLU，两次 stride 2）+ AvgPool + Linear 96→128 + LayerNorm；h 为 128</td></tr>
+  <tr><td class="k">H / Z 接口</td><td><code>encode_with_hidden</code> 显式返回 (H, Z)；<code>predict_with_hidden</code> 返回 (H_pred, ẑ)</td><td><code>encode_sequence</code> 返回 (h, z)；Projector 为 Linear-GELU-Linear-BatchNorm1d</td></tr>
+  <tr><td class="k">Predictor</td><td>concat[z_t ; one-hot a_t] 37→64→32；可选残差 + action_bias</td><td>Embedding(4,32) + concat 160→256→256→128 = Δ；LayerNorm(z + Δ)</td></tr>
+  <tr><td class="k">其它头</td><td>reward（37→64→1）、decoder（32→64→1024）、pellet 与 agent 感知头（32→32→2）</td><td>reward head（z→128→1）、done head（z→128→1）</td></tr>
+  <tr><td class="k">SADL / SIGReg</td><td>SIGReg(Z) 需求 + SADL 桥 <code>k=min(F_exc(H), F_tr(H, sg Z))</code>；梯度只写 H；另有 predictor 侧 SIGReg/SADL（H_pred 或残差 Δ 站点）</td><td>SIGReg(z)·256/B 需求 + SADL 桥 <code>k=min(F_exc(h), F_tr(h, sg z))</code>；梯度只写 h；与上游逐项一致</td></tr>
+  <tr><td class="k">下游用法</td><td>① 潜空间 CEM 规划（LatentValue V(z) / reward / z_goal / collision）；② PPO ActorCritic（共享 encoder + 32→128→4 actor / 32→128→1 critic）；③ HierarchicalJEPA 慢层 MLP [34,64,2]</td><td>PPO ActorCritic：同一 CNN 编码器（dim 128）+ 128→128→4 actor / 128→128→1 critic；scratch / frozen / 微调三种</td></tr>
+  <tr><td class="k">训练目标</td><td>L_pred（EMA 目标，stop-grad）+ reward + decoder + pellet/agent + λ_D SIGReg + λ_S SADL + 可选 rollout / action_swap / action_aux</td><td>‖ẑ−sg z‖² + 0.5 reward + 0.5 done + λ_SIG SIGReg·256/B + λ_SADL L_SADL</td></tr>
+</table>
+
+</div>
+</body>
+</html>

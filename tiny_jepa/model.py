@@ -26,11 +26,21 @@ import json
 import numpy as np
 
 from .nn import MLP, ResidualMLP, ActionBiasResidualMLP
+from .cnn import CNNEncoderNet, ActionConditionedResidualPredictor
 
 CANVAS = 32
 PATCH = 8
 N_ACTIONS = 5
 LATENT_DIM = 32
+
+# Opt-in CNN architecture defaults (the recommendation's 128-d starting point;
+# not an experimentally validated optimum).
+ARCHITECTURES = ("mlp", "cnn")
+CNN_ENCODER_DIM = 128
+CNN_LATENT_DIM = 128
+CNN_ACTION_DIM = 32
+CNN_PRED_HIDDEN = 256
+CNN_SUBJECTS = ("enc", "pred", "reward", "done", "dec", "pellet", "agenth")
 
 # (dx, dy) per action index: 0=stay, 1=up, 2=down, 3=left, 4=right
 ACTION_DELTAS = np.array([
@@ -85,6 +95,31 @@ def arch_spec(capacity, latent_dim=LATENT_DIM, n_actions=N_ACTIONS):
         for k in SUBJECTS}
 
 
+def cnn_arch_spec(encoder_dim=CNN_ENCODER_DIM, latent_dim=CNN_LATENT_DIM,
+                  n_actions=N_ACTIONS, action_dim=CNN_ACTION_DIM,
+                  pred_hidden=CNN_PRED_HIDDEN):
+    """Return the nominal architecture dict for ``architecture="cnn"``.
+
+    ``enc`` is the CNN encoder (H, ``encoder_dim``) + projector (Z,
+    ``latent_dim``) bundle; ``pred`` lists the predictor's ``[in, hidden,
+    latent]`` width (input is ``[z | action_embedding]``, see
+    :class:`tiny_jepa.cnn.ActionConditionedResidualPredictor`).  ``reward``
+    and ``done`` read ``[z | one_hot(a)]``; ``dec`` and the perception heads
+    read ``z``.  Only two architectures exist: ``"mlp"`` (the original,
+    bitwise-unchanged default) and ``"cnn"`` (this opt-in CNN design).
+    """
+    return {
+        "enc": [1024, int(encoder_dim), int(latent_dim)],
+        "pred": [int(latent_dim) + int(action_dim), int(pred_hidden),
+                 int(latent_dim)],
+        "reward": [int(latent_dim) + int(n_actions), 128, 1],
+        "done": [int(latent_dim) + int(n_actions), 128, 1],
+        "dec": [int(latent_dim), 128, 1024],
+        "pellet": [int(latent_dim), 128, 2],
+        "agenth": [int(latent_dim), 128, 2],
+    }
+
+
 def to_patches(frames):
     """(B,32,32) -> (B,1024): 8x8 patches, row-major, flattened."""
     frames = np.asarray(frames, dtype=np.float32)
@@ -117,39 +152,99 @@ def one_hot(actions, n=N_ACTIONS):
 
 
 class TinyJEPA:
-    """Action-conditioned JEPA world model."""
+    """Action-conditioned JEPA world model.
 
-    def __init__(self, latent_dim=LATENT_DIM, n_actions=N_ACTIONS, seed=0,
-                 pred_residual=False, action_bias=False, capacity="default"):
-        self.latent_dim = latent_dim
-        self.n_actions = n_actions
-        self.pred_residual = bool(pred_residual)
-        self.action_bias = bool(action_bias)
-        if capacity not in CAPACITIES:
+    ``architecture="mlp"`` (default) is the original tiny-jepa model, bitwise
+    unchanged.  ``architecture="cnn"`` (opt-in) selects the CNN-based
+    Action-Conditioned JEPA: a conv encoder (``H = encoder_dim``, default
+    128) -> LayerNorm projector (``Z = latent_dim``, default 128), an
+    action-embedding residual predictor ``Z_pred = LayerNorm(z + delta)``,
+    and a ``done`` auxiliary head in addition to the reward head.  The
+    predictor is always residual for the CNN architecture
+    (``self.pred_residual is True``); ``capacity`` and ``action_bias`` only
+    apply to the MLP architecture.
+    """
+
+    def __init__(self, latent_dim=None, n_actions=N_ACTIONS, seed=0,
+                 pred_residual=False, action_bias=False, capacity="default",
+                 architecture="mlp", encoder_dim=CNN_ENCODER_DIM,
+                 action_dim=CNN_ACTION_DIM, pred_hidden=CNN_PRED_HIDDEN):
+        if architecture not in ARCHITECTURES:
             raise ValueError(
-                f"capacity must be one of {CAPACITIES}, got {capacity!r}")
-        self.capacity = capacity
-        if self.action_bias and not self.pred_residual:
-            raise ValueError("action_bias=True requires pred_residual=True")
-        arch = arch_spec(capacity, latent_dim, n_actions)
-        self.arch = arch
-        self.nets = {}
-        for i, (k, v) in enumerate(arch.items()):
-            if k == "pred" and self.pred_residual:
-                if self.action_bias:
-                    # Opt-in direct action channel: delta = MLP(z,a) + E[a]
-                    # with a zero-initialised (n_actions, latent_dim) table.
-                    self.nets[k] = ActionBiasResidualMLP(
-                        v, seed=seed + i, skip_dim=latent_dim,
-                        n_actions=n_actions)
+                f"architecture must be one of {ARCHITECTURES}, "
+                f"got {architecture!r}")
+        self.architecture = architecture
+        self.n_actions = n_actions
+        if architecture == "mlp":
+            if latent_dim is None:
+                latent_dim = LATENT_DIM
+            self.latent_dim = latent_dim
+            self.pred_residual = bool(pred_residual)
+            self.action_bias = bool(action_bias)
+            if capacity not in CAPACITIES:
+                raise ValueError(
+                    f"capacity must be one of {CAPACITIES}, got {capacity!r}")
+            self.capacity = capacity
+            if self.action_bias and not self.pred_residual:
+                raise ValueError(
+                    "action_bias=True requires pred_residual=True")
+            arch = arch_spec(capacity, latent_dim, n_actions)
+            self.arch = arch
+            self.nets = {}
+            for i, (k, v) in enumerate(arch.items()):
+                if k == "pred" and self.pred_residual:
+                    if self.action_bias:
+                        # Opt-in direct action channel:
+                        # delta = MLP(z,a) + E[a] with a zero-initialised
+                        # (n_actions, latent_dim) table.
+                        self.nets[k] = ActionBiasResidualMLP(
+                            v, seed=seed + i, skip_dim=latent_dim,
+                            n_actions=n_actions)
+                    else:
+                        # Same parameter shapes / checkpoint keys as MLP; the
+                        # skip adds the input latent z to the predictor output.
+                        self.nets[k] = ResidualMLP(v, seed=seed + i,
+                                                   skip_dim=latent_dim)
                 else:
-                    # Same parameter shapes / checkpoint keys as MLP; the
-                    # skip adds the input latent z to the predictor output.
-                    self.nets[k] = ResidualMLP(v, seed=seed + i,
-                                               skip_dim=latent_dim)
-            else:
-                self.nets[k] = MLP(v, seed=seed + i)
-        self.hidden_dim = arch["enc"][-2]
+                    self.nets[k] = MLP(v, seed=seed + i)
+            self.subjects = SUBJECTS
+            self.hidden_dim = arch["enc"][-2]
+            return
+        # ---- opt-in CNN architecture ------------------------------------
+        if capacity != "default":
+            raise ValueError(
+                "capacity options are only supported for architecture='mlp'")
+        if action_bias:
+            raise ValueError(
+                "action_bias is only supported for architecture='mlp'")
+        if latent_dim is None:
+            latent_dim = CNN_LATENT_DIM
+        self.latent_dim = int(latent_dim)
+        self.pred_residual = True
+        self.action_bias = False
+        self.capacity = "default"
+        self.encoder_dim = int(encoder_dim)
+        self.action_dim = int(action_dim)
+        self.pred_hidden = int(pred_hidden)
+        arch = cnn_arch_spec(self.encoder_dim, self.latent_dim, n_actions,
+                             self.action_dim, self.pred_hidden)
+        self.arch = arch
+        self.nets = {
+            "enc": CNNEncoderNet(
+                encoder_dim=self.encoder_dim, latent_dim=self.latent_dim,
+                seed=seed + 0),
+            "pred": ActionConditionedResidualPredictor(
+                latent_dim=self.latent_dim, n_actions=n_actions,
+                action_dim=self.action_dim, hidden=self.pred_hidden,
+                seed=seed + 1),
+            "reward": MLP(arch["reward"], seed=seed + 2),
+            "done": MLP(arch["done"], seed=seed + 3),
+            "dec": MLP(arch["dec"], seed=seed + 4),
+            "pellet": MLP(arch["pellet"], seed=seed + 5),
+            "agenth": MLP(arch["agenth"], seed=seed + 6),
+        }
+        self.subjects = CNN_SUBJECTS
+        self.hidden_dim = self.encoder_dim
 
     # ---- core JEPA ops -------------------------------------------------
     def encode(self, frame):
@@ -168,10 +263,12 @@ class TinyJEPA:
     def encode_with_hidden_batch(self, frames):
         """(B,32,32) -> (H:(B,hidden_dim), Z:(B,latent_dim)).
 
-        H is the final hidden activation (the encoder representation); Z is
-        the final output (the projected latent used by prediction, reward and
-        the output regularizer).  H is the site SADL's supply constraint
-        writes to.
+        H is the encoder representation: the MLP encoder's final hidden
+        activation (post-ReLU, width ``arch['enc'][-2]``), or for the CNN
+        architecture the conv encoder's output after its final LayerNorm
+        (width ``encoder_dim``, default 128).  Z is the final output: the
+        output projection (MLP) or the LayerNorm projector (CNN), width
+        ``latent_dim``.  H is the site SADL's supply constraint writes to.
         """
         return self.nets["enc"].forward_with_hidden(to_patches(frames))
 
@@ -205,13 +302,13 @@ class TinyJEPA:
     def predict_with_hidden_batch(self, z, actions):
         """Return predictor hidden representation H_pred and output Z_pred.
 
-        H_pred is the post-ReLU final hidden activation of the predictor MLP
-        ((B, 64) for the default width) and Z_pred is its output latent
-        ((B, latent_dim)).  The forward pass is identical to
-        ``predict_batch``; exposing the two sites lets one-sided geometric
-        gradients (for example SIGReg demand / SADL supply) be written to the
-        predictor's hidden site without changing the output projection's
-        ordinary gradients or adding parameters.
+        H_pred is the predictor's final hidden activation ((B, 64) for the
+        default MLP width; (B, 256) post-SiLU for the CNN predictor) and
+        Z_pred is its output latent ((B, latent_dim)).  The forward pass is
+        identical to ``predict_batch``; exposing the two sites lets one-sided
+        geometric gradients (for example SIGReg demand / SADL supply) be
+        written to the predictor's hidden site without changing the output
+        projection's ordinary gradients or adding parameters.
         """
         z = np.asarray(z, dtype=np.float32)
         if z.ndim != 2 or z.shape[1] != self.latent_dim:
@@ -231,12 +328,14 @@ class TinyJEPA:
     def predict_with_residual_batch(self, z, actions):
         """Return ``(H_pred, delta, Z_pred)`` of a residual predictor.
 
-        ``Z_pred = z + delta``; requires a model built with
-        ``pred_residual=True``.  When ``action_bias=True``, ``delta`` also
-        includes the direct per-action bias ``E[a]``:
-        ``delta = MLP(z, a) + E[a]``.  This is the predictor's
-        action-residual channel exposed for diagnostics and the residual-site
-        SADL geometry.
+        ``Z_pred = z + delta`` for the MLP residual predictor; for the CNN
+        architecture ``Z_pred = LayerNorm(z + delta)`` with the action
+        embedding in the delta MLP.  Requires a model built with
+        ``pred_residual=True`` (always true for ``architecture="cnn"``).
+        When ``action_bias=True`` (MLP only), ``delta`` also includes the
+        direct per-action bias ``E[a]``: ``delta = MLP(z, a) + E[a]``.  This
+        is the predictor's action-residual channel exposed for diagnostics
+        and the residual-site SADL geometry.
         """
         if not self.pred_residual:
             raise ValueError(
@@ -338,6 +437,19 @@ class TinyJEPA:
         return float(self.nets["reward"].forward(
             np.concatenate([z, one_hot([action], self.n_actions)[0]])[None])[0, 0])
 
+    def predict_done(self, z, action):
+        """Predicted terminal probability for (latent, action).
+
+        Only the CNN architecture has a ``done`` auxiliary head; calling this
+        on an MLP model raises ``ValueError``.
+        """
+        if "done" not in self.nets:
+            raise ValueError("this model has no done head")
+        z = np.asarray(z, dtype=np.float32).ravel()
+        logit = float(self.nets["done"].forward(
+            np.concatenate([z, one_hot([action], self.n_actions)[0]])[None])[0, 0])
+        return 1.0 / (1.0 + np.exp(-logit))
+
     # ---- planning --------------------------------------------------------
     def plan(self, frame, agent_xy, pellet_xy=None):
         """Greedy 1-step planner: simulate each move's kinematics, pick the
@@ -361,12 +473,12 @@ class TinyJEPA:
     def save(self, path):
         """Save checkpoint as .npz (arrays + json config)."""
         arrays = {}
-        for name in SUBJECTS:
+        for name in self.subjects:
             for k, v in self.nets[name].parameters().items():
                 arrays[f"{name}.{k}"] = v
         cfg = {
             "latent_dim": self.latent_dim, "n_actions": self.n_actions,
-            "arch": self.arch, "subjects": list(SUBJECTS),
+            "arch": self.arch, "subjects": list(self.subjects),
             "pred_residual": self.pred_residual,
         }
         if self.action_bias:
@@ -377,6 +489,13 @@ class TinyJEPA:
             # Omit the key for the default path so existing checkpoints keep
             # their exact serialized form.
             cfg["capacity"] = self.capacity
+        if self.architecture != "mlp":
+            # Omit the key for the default MLP path so existing checkpoints
+            # keep their exact serialized form.
+            cfg["architecture"] = self.architecture
+            cfg["encoder_dim"] = self.encoder_dim
+            cfg["action_dim"] = self.action_dim
+            cfg["pred_hidden"] = self.pred_hidden
         config = json.dumps(cfg)
         np.savez(path, config=np.array(config),
                  **{k: np.asarray(v) for k, v in arrays.items()})
@@ -390,7 +509,11 @@ class TinyJEPA:
                     n_actions=config["n_actions"], seed=0,
                     pred_residual=bool(config.get("pred_residual", False)),
                     action_bias=bool(config.get("action_bias", False)),
-                    capacity=config.get("capacity", "default"))
+                    capacity=config.get("capacity", "default"),
+                    architecture=config.get("architecture", "mlp"),
+                    encoder_dim=config.get("encoder_dim", CNN_ENCODER_DIM),
+                    action_dim=config.get("action_dim", CNN_ACTION_DIM),
+                    pred_hidden=config.get("pred_hidden", CNN_PRED_HIDDEN))
         for name in config["subjects"]:
             params = {}
             for key in data.files:

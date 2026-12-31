@@ -25,6 +25,20 @@ The supported latent-only objectives are:
   pre-registered ``sum_t R(z_t, a_t) + beta * sum_{t=1..H} V(z_t)``).
   ``beta`` is caller-supplied; the screening protocol fixes ``beta=1.0`` and
   does not sweep it.
+* ``collision_head`` + ``collision_penalty=lam`` (``lam > 0``): adds an
+  explicit terminal-collision penalty to any of the objectives above.  The
+  offline head ``D(z, a)`` returns a collision/death risk for the
+  pre-action latent ``z_t`` paired with action ``a_t`` (the same indexing
+  as the reward head: ``z_0 = z0``, ``z_t = traj[:, t-1]`` for ``t >= 1``).
+  With ``p_t = D(z_t, a_t)`` and survival ``S_t = prod_{s<=t}(1 - p_s)``,
+  the discounted probability of a first collision within the horizon is
+  ``collision_score = sum_t gamma**t * S_{t-1} * p_t`` (``S_{-1} = 1``) and
+  the planner maximizes ``base_score - lam * collision_score``.  Imagined
+  futures that collide with a wall/body are therefore explicitly penalized
+  instead of being scored like any other future.  ``collision_head`` and a
+  finite positive ``collision_penalty`` must be supplied together; both
+  default to disabled and leave every existing objective path bitwise
+  unchanged.
 
 The action candidate space is the model's discrete ``0 .. n_actions-1`` set and
 the search budget is explicit (``horizon``, ``n_samples``, ``n_elite``,
@@ -179,6 +193,7 @@ def _reward_batch(model, Z, actions):
 
 def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
                     use_reward_head=False, reward_value_weight=None,
+                    collision_head=None, collision_penalty=0.0,
                     horizon=4, n_samples=64, n_elite=16, n_iters=3,
                     gamma=1.0, metric="l2", goal_score_type="absolute",
                     goal_score_mode="final", reward_score_mode="sum",
@@ -223,6 +238,23 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
             raise ValueError("reward_value_weight must be finite and >= 0")
     else:
         beta = None
+    collision_lambda = 0.0
+    if collision_head is not None:
+        try:
+            collision_lambda = float(collision_penalty)
+        except (TypeError, ValueError):
+            raise ValueError(
+                "collision_penalty must be a finite positive number")
+        if not np.isfinite(collision_lambda) or collision_lambda <= 0.0:
+            raise ValueError(
+                "collision_penalty must be a finite positive number")
+    else:
+        try:
+            unused_lambda = float(collision_penalty)
+        except (TypeError, ValueError):
+            unused_lambda = float("nan")
+        if not np.isfinite(unused_lambda) or unused_lambda != 0.0:
+            raise ValueError("collision_penalty requires collision_head")
     n_objectives = int(value_head is not None) + int(z_goal is not None) \
         + int(has_reward)
     if not combined and n_objectives != 1:
@@ -266,6 +298,8 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
     logits = np.zeros((horizon, n_actions), dtype=np.float64)
     best_score = -np.inf
     best_seq = None
+    best_base_score = None
+    best_collision_score = None
     elite_means = []
     first_iter_score_std = None
 
@@ -339,6 +373,34 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
                 scores = reward_scores
                 objective = "reward"
 
+        if collision_head is not None:
+            # Pre-action latent z_t paired with a_t (same convention as the
+            # reward head above): t=0 -> z0, t>=1 -> traj[:, t-1].
+            z_pre0 = np.tile(z0, (K, 1)).astype(np.float32)
+            p = np.empty((K, horizon), dtype=np.float64)
+            for t in range(horizon):
+                z_pre = z_pre0 if t == 0 else traj[:, t - 1]
+                p_t = np.asarray(
+                    collision_head.predict(z_pre, seqs[:, t]),
+                    dtype=np.float64).reshape(-1)
+                if p_t.shape[0] != K:
+                    raise ValueError(
+                        "collision_head must return one risk per candidate")
+                p[:, t] = p_t
+            if not np.all(np.isfinite(p)):
+                raise FloatingPointError("non-finite collision risks")
+            p = np.clip(p, 0.0, 1.0)
+            base_scores = scores.copy()
+            survival = np.ones(K, dtype=np.float64)
+            collision_scores = np.zeros(K, dtype=np.float64)
+            for t in range(horizon):
+                collision_scores += discounts[t] * survival * p[:, t]
+                survival = survival * (1.0 - p[:, t])
+            scores = base_scores - collision_lambda * collision_scores
+        else:
+            base_scores = None
+            collision_scores = None
+
         if not np.all(np.isfinite(scores)):
             raise FloatingPointError("non-finite planning scores")
         if it == 0:
@@ -347,6 +409,9 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
         if scores[i] > best_score:
             best_score = float(scores[i])
             best_seq = seqs[i].copy()
+            if collision_head is not None:
+                best_base_score = float(base_scores[i])
+                best_collision_score = float(collision_scores[i])
 
         elite_idx = np.argsort(scores)[-n_elite:]
         elite_means.append(float(scores[elite_idx].mean()))
@@ -371,6 +436,11 @@ def plan_latent_cem(model, frame, *, z_goal=None, value_head=None,
         }
         if combined:
             info["reward_value_weight"] = float(beta)
+        if collision_head is not None:
+            info["objective"] = f"{objective}+collision_penalty"
+            info["collision_penalty"] = float(collision_lambda)
+            info["collision_score"] = float(best_collision_score)
+            info["base_score"] = float(best_base_score)
         return action, info
     return action
 

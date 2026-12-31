@@ -1,0 +1,6 @@
+[diag] step=100 pred_norm=4.2367 pred=0.2060 copy=0.0486 done_bal=0.5000 hrank=5.09 zrank=3.55 ema_mse_cur=0.1980 ema_mse_next=0.1949 (406.3s)
+[diag] step=200 pred_norm=1.5556 pred=0.3414 copy=0.2195 done_bal=0.5938 hrank=4.72 zrank=3.58 ema_mse_cur=0.2126 ema_mse_next=0.2101 (743.7s)
+[diag] step=300 pred_norm=0.9686 pred=0.2760 copy=0.2850 done_bal=0.5938 hrank=5.03 zrank=4.15 ema_mse_cur=0.0975 ema_mse_next=0.0981 (1038.3s)
+[diag] step=450 pred_norm=0.7091 pred=0.2195 copy=0.3096 done_bal=0.6562 hrank=5.48 zrank=4.64 ema_mse_cur=0.0206 ema_mse_next=0.0208 (1524.6s)
+[diag] step=600 pred_norm=0.6685 pred=0.2113 copy=0.3160 done_bal=0.6875 hrank=5.64 zrank=4.81 ema_mse_cur=0.0037 ema_mse_next=0.0038 (1935.7s)
+[diag] wrote experiments/snake_cnn_full/diag_lr1e-3_cos.json wall=1953.6s

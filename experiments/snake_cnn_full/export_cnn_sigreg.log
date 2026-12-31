@@ -1,0 +1,2 @@
+[export] cnn_sigreg_seed601 trained in 2016.3s; saved D:\Tianji\project\Tiny_JEPA_SADL\experiments\snake_cnn_full\artifacts\cnn_sigreg_seed601.npz
+[export] cnn_sigreg_seed601 pred_norm=0.5880 done_bal=0.7344 plan=0.6667 per_ep=[0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 2, 1] repro_maxdiff=0.000e+00 total=2054.9s

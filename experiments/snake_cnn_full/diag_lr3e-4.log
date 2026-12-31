@@ -1,0 +1,2 @@
+[diag] step=100 pred_norm=4.6469 pred=0.1822 copy=0.0392 done_bal=0.5000 hrank=6.55 zrank=4.71 ema_mse_cur=0.1546 ema_mse_next=0.1535 (407.0s)
+[diag] step=200 pred_norm=2.3118 pred=0.2858 copy=0.1236 done_bal=0.6085 hrank=6.26 zrank=4.89 ema_mse_cur=0.2065 ema_mse_next=0.2021 (744.1s)

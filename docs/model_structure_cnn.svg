@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="940" viewBox="0 0 1280 940">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 22px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; fill: #0f172a; }
+      .sub { font: 12.5px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; fill: #475569; }
+      .band { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; }
+      .band-title { font: 700 13.5px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; fill: #0f172a; }
+      .box-blue { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; }
+      .box-green { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.5; }
+      .box-purple { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.5; }
+      .box-orange { fill: #fff7ed; stroke: #f97316; stroke-width: 1.5; }
+      .box-slate { fill: #f8fafc; stroke: #64748b; stroke-width: 1.4; }
+      .box-pink { fill: #fdf2f8; stroke: #db2777; stroke-width: 1.5; }
+      .label { font: 600 12px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .small { font: 11px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; fill: #334155; text-anchor: middle; }
+      .tiny { font: 10.5px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; fill: #334155; text-anchor: middle; }
+      .note { font: 11.8px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+      .arrow-dash { stroke: #94a3b8; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1280" height="940" rx="0"/>
+
+  <text class="title" x="34" y="40">Tiny-JEPA-SADL：当前 CNN Action-Conditioned JEPA 结构</text>
+  <text class="sub" x="34" y="64">纯 NumPy、零依赖；默认 architecture="mlp" 逐位不变，CNN 为可选主干（architecture="cnn"）。时间：2026-12-31。</text>
+
+  <!-- ① Encoder -->
+  <rect class="band" x="30" y="84" width="1220" height="296" rx="14"/>
+  <text class="band-title" x="48" y="108">① 在线编码器 Online Encoder（共享参数；下方 EMA Target 是其 stop-grad 克隆）</text>
+
+  <rect class="box-slate" x="48" y="145" width="112" height="116" rx="10"/>
+  <text class="label" x="104" y="176">观测帧 x_t</text>
+  <text class="small" x="104" y="198">32×32×1</text>
+  <text class="small" x="104" y="218">灰度</text>
+  <text class="tiny" x="104" y="238">8×8 棋盘，每格 4px</text>
+
+  <rect class="box-blue" x="182" y="145" width="142" height="116" rx="10"/>
+  <text class="label" x="253" y="174">Conv1 1→32</text>
+  <text class="small" x="253" y="196">k3 · s1 · pad1</text>
+  <text class="small" x="253" y="216">GroupNorm(4) + ReLU</text>
+  <text class="small" x="253" y="238">32×32×32</text>
+
+  <rect class="box-blue" x="346" y="145" width="142" height="116" rx="10"/>
+  <text class="label" x="417" y="174">Conv2 32→64</text>
+  <text class="small" x="417" y="196">k3 · s2 · pad1</text>
+  <text class="small" x="417" y="216">GroupNorm(8) + ReLU</text>
+  <text class="small" x="417" y="238">16×16×64</text>
+
+  <rect class="box-blue" x="510" y="145" width="142" height="116" rx="10"/>
+  <text class="label" x="581" y="174">Conv3 64→96</text>
+  <text class="small" x="581" y="196">k3 · s2 · pad1</text>
+  <text class="small" x="581" y="216">GroupNorm(8) + ReLU</text>
+  <text class="small" x="581" y="238">8×8×96</text>
+
+  <rect class="box-blue" x="674" y="145" width="104" height="116" rx="10"/>
+  <text class="label" x="726" y="177">GAP</text>
+  <text class="small" x="726" y="198">全局平均池化</text>
+  <text class="small" x="726" y="219">96 维</text>
+
+  <rect class="box-purple" x="800" y="145" width="150" height="116" rx="10"/>
+  <text class="label" x="875" y="174">Linear 96→128</text>
+  <text class="small" x="875" y="196">+ LayerNorm</text>
+  <text class="label" x="875" y="222">H（128 维）</text>
+  <text class="tiny" x="875" y="241">编码器内部表示</text>
+
+  <rect class="box-pink" x="972" y="145" width="170" height="116" rx="10"/>
+  <text class="label" x="1057" y="170">Projector</text>
+  <text class="tiny" x="1057" y="190">Linear 128→128 · GELU</text>
+  <text class="tiny" x="1057" y="207">Linear 128→128 · LayerNorm</text>
+  <text class="label" x="1057" y="231">Z（128 维）</text>
+  <text class="tiny" x="1057" y="248">最终投影输出</text>
+
+  <path class="arrow" d="M160 203 H180"/>
+  <path class="arrow" d="M324 203 H344"/>
+  <path class="arrow" d="M488 203 H508"/>
+  <path class="arrow" d="M652 203 H672"/>
+  <path class="arrow" d="M778 203 H798"/>
+  <path class="arrow" d="M950 203 H970"/>
+
+  <text class="note" x="48" y="296">H：编码器内部表示（128 维，SADL 的供给/写入点，仅向 H 单侧写入梯度）　|　Z：最终投影输出（128 维，预测器、奖励/终止/解码/位置头与探针的输入）</text>
+  <text class="note" x="48" y="320">归一化：卷积后 GroupNorm + ReLU；Projector 用 GELU；全网络不使用 BatchNorm。输入先经 to_patches 4×4 个 8×8 patches，再由 CNN 还原为 32×32×1。</text>
+  <text class="note" x="48" y="344">可选正则：SIGReg 作用于 Z；SADL 位于 H→Z 的桥，只补充写入 H 的梯度，不改变 projector 的普通输出梯度，也不增加可训练参数。</text>
+
+  <!-- ② Predictor -->
+  <rect class="band" x="30" y="396" width="750" height="244" rx="14"/>
+  <text class="band-title" x="48" y="420">② 动作条件残差预测器 P(z_t, a_t)</text>
+
+  <rect class="box-slate" x="48" y="462" width="100" height="78" rx="10"/>
+  <text class="label" x="98" y="490">动作 a_t</text>
+  <text class="small" x="98" y="511">one-hot 4</text>
+
+  <rect class="box-purple" x="170" y="462" width="124" height="78" rx="10"/>
+  <text class="label" x="232" y="488">ActionEmbedding</text>
+  <text class="small" x="232" y="510">4 → 32</text>
+
+  <rect class="box-blue" x="316" y="462" width="116" height="78" rx="10"/>
+  <text class="label" x="374" y="488">拼接 u</text>
+  <text class="small" x="374" y="510">[z_t | e] = 160</text>
+
+  <rect class="box-blue" x="454" y="462" width="118" height="78" rx="10"/>
+  <text class="label" x="513" y="488">Linear 160→256</text>
+  <text class="small" x="513" y="510">SiLU</text>
+
+  <rect class="box-blue" x="594" y="462" width="126" height="78" rx="10"/>
+  <text class="label" x="657" y="488">Linear 256→256</text>
+  <text class="small" x="657" y="510">SiLU = H_pred (256)</text>
+
+  <rect class="box-blue" x="420" y="566" width="140" height="58" rx="10"/>
+  <text class="label" x="490" y="590">Linear 256→128</text>
+  <text class="small" x="490" y="609">δ（128）</text>
+
+  <rect class="box-green" x="580" y="566" width="170" height="58" rx="10"/>
+  <text class="label" x="665" y="588">LayerNorm(z_t + δ)</text>
+  <text class="small" x="665" y="608">ẑ_{t+1}（128）</text>
+
+  <path class="arrow" d="M148 501 H168"/>
+  <path class="arrow" d="M294 501 H314"/>
+  <path class="arrow" d="M432 501 H452"/>
+  <path class="arrow" d="M572 501 H592"/>
+  <path class="arrow" d="M657 540 L657 552 L490 552 L490 564"/>
+  <path class="arrow" d="M560 595 H578"/>
+  <text class="tiny" x="374" y="447">z_t 来自编码器 Z</text>
+  <text class="tiny" x="706" y="447">skip: + z_t</text>
+
+  <!-- ③ EMA target -->
+  <rect class="band" x="800" y="396" width="450" height="244" rx="14"/>
+  <text class="band-title" x="818" y="420">③ EMA Target Encoder（stop-grad，m = 0.99）</text>
+
+  <rect class="box-slate" x="818" y="462" width="112" height="82" rx="10"/>
+  <text class="label" x="874" y="493">下一帧 x_{t+1}</text>
+  <text class="small" x="874" y="515">32×32×1</text>
+
+  <rect class="box-purple" x="950" y="462" width="160" height="82" rx="10"/>
+  <text class="label" x="1030" y="486">CNN Encoder 克隆</text>
+  <text class="small" x="1030" y="505">同结构、同权重</text>
+  <text class="small" x="1030" y="523">EMA 更新，不反传</text>
+
+  <rect class="box-orange" x="1130" y="462" width="102" height="82" rx="10"/>
+  <text class="label" x="1181" y="493">z^EMA_{t+1}</text>
+  <text class="small" x="1181" y="515">128 维</text>
+
+  <path class="arrow" d="M930 503 H948"/>
+  <path class="arrow" d="M1110 503 H1128"/>
+
+  <rect class="box-orange" x="950" y="574" width="170" height="50" rx="10"/>
+  <text class="label" x="1035" y="594">JEPA MSE Loss</text>
+  <text class="small" x="1035" y="613">||ẑ_{t+1} − z^EMA_{t+1}||²</text>
+  <path class="arrow" d="M730 595 H948"/>
+  <path class="arrow" d="M1181 544 L1181 560 L1105 560 L1105 572"/>
+
+  <!-- ④ Aux heads -->
+  <rect class="band" x="30" y="656" width="1220" height="150" rx="14"/>
+  <text class="band-title" x="48" y="680">④ 辅助预测头与可选正则（都读取共享 Z；SADL 只从 H 单侧写入梯度）</text>
+
+  <rect class="box-blue" x="48" y="702" width="205" height="88" rx="10"/>
+  <text class="label" x="150" y="726">Reward 头 [z | a]</text>
+  <text class="small" x="150" y="747">132 → 128 → 1</text>
+  <text class="small" x="150" y="768">MSE × 2.0（shaped reward）</text>
+
+  <rect class="box-blue" x="270" y="702" width="205" height="88" rx="10"/>
+  <text class="label" x="372" y="726">Done 头 [z | a]</text>
+  <text class="small" x="372" y="747">132 → 128 → 1</text>
+  <text class="small" x="372" y="768">BCE × 0.5（终局转移）</text>
+
+  <rect class="box-blue" x="492" y="702" width="225" height="88" rx="10"/>
+  <text class="label" x="604" y="726">Decoder z → 128 → 1024</text>
+  <text class="small" x="604" y="747">重构 patches + pellet spotlight</text>
+  <text class="small" x="604" y="768">MSE × 0.25</text>
+
+  <rect class="box-blue" x="734" y="702" width="225" height="88" rx="10"/>
+  <text class="label" x="846" y="726">Pellet / Agent 头</text>
+  <text class="small" x="846" y="747">z → 128 → 2（像素坐标）</text>
+  <text class="small" x="846" y="768">MSE × 1.0（各 1 个）</text>
+
+  <rect class="box-green" x="976" y="702" width="256" height="88" rx="10"/>
+  <text class="label" x="1104" y="724">可选正则（仅 SADL 臂）</text>
+  <text class="small" x="1104" y="744">SIGReg(Z) × 0.03</text>
+  <text class="small" x="1104" y="762">SADL(H → Z) × 0.01</text>
+  <text class="small" x="1104" y="780">仅写入 H，无新参数</text>
+
+  <!-- ⑤ Planning / loss -->
+  <rect class="band" x="30" y="822" width="1220" height="96" rx="14"/>
+  <text class="band-title" x="48" y="846">⑤ 规划评估（推理阶段，不属于训练损失）与总损失</text>
+  <text class="note" x="48" y="870">LatentValue V(z)：128 → 64 → 1 回归 nearness；CEM：horizon=4, samples=64, elite=16, iters=3；规划器严格只访问 encode + pred，24 局固定种子 9000–9023。</text>
+  <text class="note" x="48" y="894">总损失 = L_JEPA + 2.0 L_reward + 0.25 L_dec + 1.0 L_var + L_aux + 0.5 L_done + λ_SIGReg L_SIGReg + λ_SADL L_SADL；JEPA 目标来自 EMA 编码器（stop-grad）。</text>
+</svg>

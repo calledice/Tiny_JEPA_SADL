@@ -26,12 +26,16 @@ For train_on_env, the env factory must return an object with:
     .agent (2,), .pellet (2,), .n_actions
 """
 
+import math
 import time
 
 import numpy as np
 
-from .model import TinyJEPA, to_patches, one_hot, CANVAS, N_ACTIONS
+from .model import (TinyJEPA, to_patches, one_hot, CANVAS, N_ACTIONS,
+                    LATENT_DIM, CNN_LATENT_DIM, CNN_ENCODER_DIM,
+                    CNN_ACTION_DIM, CNN_PRED_HIDDEN, ARCHITECTURES)
 from .nn import MLP, Linear, Adam
+from .cnn import sigmoid as _sigmoid
 from .sigreg import SIGReg, NormalizedSIGReg
 from .sadl import SADLRegularizer, effective_rank
 
@@ -136,6 +140,22 @@ def _pellet_weight_mask(pellet_xy, sigma=4.0, boost=6.0):
     return np.repeat(p.mean(axis=2), 64, axis=1).astype(np.float32)
 
 
+def _smooth_l1_loss_and_grad(diff, beta=1.0):
+    """Mean Smooth-L1 / Huber loss (torch.nn.HuberLoss(beta)) and d/diff.
+
+    0.5 * diff^2 / beta for |diff| <= beta, else |diff| - 0.5 * beta.
+    Returns ``(loss, grad)`` with ``grad`` float32 of the same shape.
+    """
+    diff = np.asarray(diff, dtype=np.float32)
+    beta = float(beta)
+    absd = np.abs(diff)
+    quad = absd <= beta
+    loss = float(np.mean(
+        np.where(quad, 0.5 * diff * diff / beta, absd - 0.5 * beta)))
+    grad = np.where(quad, diff / beta, np.sign(diff)) / diff.size
+    return loss, grad.astype(np.float32)
+
+
 def latent_geometry_diagnostics(model, frames, target_encoder=None):
     """Online/EMA latent geometry and effective-rank/collapse diagnostics.
 
@@ -222,7 +242,8 @@ class _Trainer:
                  action_aux=False, action_aux_weight=0.1,
                  action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                  pred_action_swap=False, action_swap_weight=0.1,
-                 action_swap_tau=1.0, pred_target="ema"):
+                 action_swap_tau=1.0, pred_target="ema",
+                 jepa_loss="mse", smooth_l1_beta=1.0, done_weight=0.5):
         self.model = model
         self.ema = ema
         if pred_target not in ("ema", "online_stop_grad"):
@@ -230,6 +251,18 @@ class _Trainer:
                 "pred_target must be 'ema' or 'online_stop_grad', "
                 f"got {pred_target!r}")
         self.pred_target = pred_target
+        if jepa_loss not in ("mse", "smooth_l1"):
+            raise ValueError(
+                "jepa_loss must be 'mse' or 'smooth_l1', "
+                f"got {jepa_loss!r}")
+        if not np.isfinite(smooth_l1_beta) or smooth_l1_beta <= 0.0:
+            raise ValueError("smooth_l1_beta must be positive and finite")
+        self.jepa_loss = jepa_loss
+        self.smooth_l1_beta = float(smooth_l1_beta)
+        self.done_weight = float(done_weight)
+        if self.done_weight < 0.0:
+            raise ValueError("done_weight must be non-negative")
+        self.has_done = "done" in model.nets
         self.reward_weight = float(reward_weight)
         self.dec_weight = float(dec_weight)
         self.variance_weight = float(variance_weight)
@@ -352,10 +385,16 @@ class _Trainer:
         if self.pred_action_swap and not self.pred_residual:
             raise ValueError(
                 "pred_action_swap=True requires pred_residual=True")
-        self.enc_tgt = MLP(model.arch["enc"], seed=999)
+        if getattr(model, "architecture", "mlp") == "cnn":
+            # The CNN encoder bundle carries its own deep copy / parameter
+            # layout; the EMA target is an identical CNN encoder clone.
+            self.enc_tgt = model.nets["enc"].clone()
+        else:
+            self.enc_tgt = MLP(model.arch["enc"], seed=999)
         self._sync_target(hard=True)
         params = []
-        for name in ("enc", "pred", "reward", "dec", "pellet", "agenth"):
+        for name in getattr(model, "subjects", (
+                "enc", "pred", "reward", "dec", "pellet", "agenth")):
             params += model.nets[name].params_and_grads()
         if self.action_head is not None:
             params.append((self.action_head.W, self.action_head.gW))
@@ -577,8 +616,14 @@ class _Trainer:
                 l.x = x
             diff = z_hats[k] - zt[:, k]
             step_w = decay * inv_H
-            loss += step_w * float(np.mean(diff ** 2))
-            g = (2.0 * diff / diff.size) * step_w * self.rollout_weight
+            if self.jepa_loss == "mse":
+                loss += step_w * float(np.mean(diff ** 2))
+                g = (2.0 * diff / diff.size) * step_w * self.rollout_weight
+            else:
+                l_k, g_k = _smooth_l1_loss_and_grad(
+                    diff, self.smooth_l1_beta)
+                loss += step_w * l_k
+                g = g_k * (step_w * self.rollout_weight)
             grad_h_site = None
             if pred_geom:
                 geom_z_k = (delta_hats[k]
@@ -627,7 +672,7 @@ class _Trainer:
         return loss, gz_next, geom_sig_loss, geom_sadl_loss, aux_loss
 
     def step(self, ft, fa, fn, shaped, rft, rfa, rshaped, pellet_xy,
-             agent_xy, aux_weight=1.0, seq=None):
+             agent_xy, aux_weight=1.0, seq=None, done=None):
         m = self.model
         B = ft.shape[0]
         D = m.latent_dim
@@ -654,8 +699,12 @@ class _Trainer:
         # encoder as a constant when pred_target='online_stop_grad').
         zt = self._predictor_target(fn)
         diff = pred_z - zt
-        loss_pred = float(np.mean(diff ** 2))
-        g = (2.0 * diff / diff.size)
+        if self.jepa_loss == "mse":
+            loss_pred = float(np.mean(diff ** 2))
+            g = (2.0 * diff / diff.size)
+        else:
+            loss_pred, g = _smooth_l1_loss_and_grad(
+                diff, self.smooth_l1_beta)
         # Optional geometry gradient at the predictor's own H/Z channel
         # (or H/delta channel when pred_sadl_site == "residual").
         loss_pred_sig, g_pred_sig = 0.0, None
@@ -764,6 +813,30 @@ class _Trainer:
         g_dec = (2.0 * wmask * derr / derr.size) * self.dec_weight
         g_dec_z = m.nets["dec"].backward(g_dec)
 
+        # ---- done auxiliary head (CNN architecture only) -----------------
+        # Binary cross-entropy on the terminal-transition marker, read from
+        # the same [z | one_hot(a)] input as the reward head.  The MLP
+        # architecture has no done net, so this branch is skipped entirely
+        # and the original path stays bitwise unchanged.
+        loss_done, done_acc, g_done_z = 0.0, 0.0, None
+        if self.has_done and done is not None:
+            logits = np.asarray(
+                m.nets["done"].forward(pa), dtype=np.float32).ravel()
+            y = np.asarray(done, dtype=np.float32).ravel()
+            if y.shape != logits.shape:
+                raise ValueError(
+                    f"done target shape {y.shape} does not match batch "
+                    f"shape {logits.shape}")
+            logits64 = logits.astype(np.float64)
+            loss_done = float(np.mean(
+                np.logaddexp(0.0, logits64) - y.astype(np.float64) * logits64))
+            prob = _sigmoid(logits)
+            g_logit = ((prob - y) / float(logits.size) * self.done_weight
+                       )[:, None].astype(np.float32)
+            g_pa_done = m.nets["done"].backward(g_logit)
+            g_done_z = g_pa_done[:, :D]
+            done_acc = float(np.mean((logits > 0.0) == (y > 0.5)))
+
         # ---- SIGReg geometric regularization (opt-in) --------------------
         # Applied to the predictor branch's encoder outputs: spreads latents
         # so cosine distance becomes metrically meaningful (GWMR-style).
@@ -793,6 +866,8 @@ class _Trainer:
                           for l in m.nets["enc"].layers]
         m.nets["enc"].forward_with_hidden(to_patches(ft))
         g_enc = g_pa[:, :D] + gv + g_pz + g_az + g_dec_z
+        if g_done_z is not None:
+            g_enc = g_enc + g_done_z
         if g_sig is not None:
             g_enc = g_enc + self.sigreg_weight * g_sig
         if g_roll_z0 is not None:
@@ -837,6 +912,8 @@ class _Trainer:
                                               + loss_roll_action)
         if self.pred_action_swap:
             loss += self.action_swap_weight * loss_action_swap
+        if g_done_z is not None:
+            loss += self.done_weight * loss_done
         # Keep the original stats keys/order when SADL is off.
         stats = {"loss": loss, "pred": loss_pred, "rew": loss_rew,
                  "dec": loss_dec, "var": loss_var,
@@ -869,6 +946,9 @@ class _Trainer:
         if self.pred_action_swap:
             stats["action_swap"] = loss_action_swap
             stats["action_swap_acc"] = action_swap_acc
+        if g_done_z is not None:
+            stats["done"] = loss_done
+            stats["done_acc"] = done_acc
         return stats
 
 
@@ -880,9 +960,15 @@ def _clip_global_norm(grads, max_norm):
             g *= s
 
 
-def _sample(d, B, rng, eat_frac=0.0):
+def _sample(d, B, rng, eat_frac=0.0, return_done=False):
     """d: dict of (N,T+1,32,32) frames, (N,T) actions, (N,T) shaped,
-    (N,T) binary, (N,T+1,2) pellet_xy, (N,T+1,2) agent_xy."""
+    (N,T) binary, (N,T+1,2) pellet_xy, (N,T+1,2) agent_xy.
+
+    With ``return_done=True`` an extra (B,) float32 array of done targets for
+    the sampled transitions (``d["done"]`` if present, else zeros) is
+    appended to the returned tuple.  The random draws are identical either
+    way.
+    """
     N, T = d["frames"].shape[0], d["frames"].shape[1] - 1
     valid = d.get("valid")
     n_eat = int(B * eat_frac)
@@ -926,15 +1012,23 @@ def _sample(d, B, rng, eat_frac=0.0):
         steps[n_eat:] = v_t[pick]
     F, A, S, P, G = d["frames"], d["actions"], d["shaped"], d["pellet_xy"], d["agent_xy"]
     idx = (eps, steps)
-    return (np.stack([F[e, t] for e, t in zip(eps, steps)]),
+    base = (np.stack([F[e, t] for e, t in zip(eps, steps)]),
             np.array([A[e, t] for e, t in zip(eps, steps)]),
             np.stack([F[e, t + 1] for e, t in zip(eps, steps)]),
             np.array([S[e, t] for e, t in zip(eps, steps)], dtype=np.float32),
             np.stack([P[e, t] for e, t in zip(eps, steps)]).astype(np.float32),
             np.stack([G[e, t] for e, t in zip(eps, steps)]).astype(np.float32))
+    if not return_done:
+        return base
+    DONE = d.get("done")
+    if DONE is None:
+        done = np.zeros(B, dtype=np.float32)
+    else:
+        done = np.asarray(DONE, dtype=np.float32)[eps, steps]
+    return base + (done,)
 
 
-def _sample_seq(d, B, H, rng):
+def _sample_seq(d, B, H, rng, return_done=False):
     """Sample H-step sequences for the rollout loss.
 
     Returns (ft, fa_seq, fn_seq, sh, px, ax):
@@ -968,12 +1062,36 @@ def _sample_seq(d, B, H, rng):
         eps = ep_idx[pick]
         steps = t_idx[pick]
     F, A, S, P, G = d["frames"], d["actions"], d["shaped"], d["pellet_xy"], d["agent_xy"]
-    return (np.stack([F[e, t] for e, t in zip(eps, steps)]),
+    base = (np.stack([F[e, t] for e, t in zip(eps, steps)]),
             np.stack([A[e, t:t + H] for e, t in zip(eps, steps)]),
             np.stack([F[e, t + 1:t + H + 1] for e, t in zip(eps, steps)]),
             np.array([S[e, t] for e, t in zip(eps, steps)], dtype=np.float32),
             np.stack([P[e, t] for e, t in zip(eps, steps)]).astype(np.float32),
             np.stack([G[e, t] for e, t in zip(eps, steps)]).astype(np.float32))
+    if not return_done:
+        return base
+    DONE = d.get("done")
+    if DONE is None:
+        done = np.zeros(B, dtype=np.float32)
+    else:
+        done = np.asarray(DONE, dtype=np.float32)[eps, steps]
+    return base + (done,)
+
+
+def _done_from_valid(valid):
+    """Terminal-transition markers implied by a valid mask ``(N, T)``.
+
+    Transition ``t`` is terminal when it is real (``valid[:, t]``) and the
+    next transition is padding (``~valid[:, t+1]``); the last column is never
+    marked because the episode may continue past the window.
+    """
+    valid = np.asarray(valid, dtype=bool)
+    if valid.ndim != 2:
+        raise ValueError(f"valid mask must be 2-D, got shape {valid.shape}")
+    terminal = np.zeros(valid.shape, dtype=np.float32)
+    if valid.shape[1] > 1:
+        terminal[:, :-1] = valid[:, :-1] & ~valid[:, 1:]
+    return terminal
 
 
 def _collect_env_episodes(env_fn, n_ep, ep_len, seed):
@@ -1024,7 +1142,13 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                   action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                   pred_action_swap=False, action_swap_weight=0.1,
                   action_swap_tau=1.0, pred_target="ema",
-                  trainer_out=None):
+                  trainer_out=None, lr_warmup=0, lr_schedule="constant",
+                  jepa_loss="mse", smooth_l1_beta=1.0, done_weight=0.5):
+    if lr_schedule not in ("constant", "cosine"):
+        raise ValueError(
+            f"lr_schedule must be 'constant' or 'cosine', got {lr_schedule!r}")
+    if int(lr_warmup) < 0:
+        raise ValueError("lr_warmup must be >= 0")
     rng = np.random.default_rng(seed)
     trainer = _Trainer(model, lr=lr, sigreg_weight=sigreg_weight,
                        sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
@@ -1047,24 +1171,55 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
                        pred_action_swap=pred_action_swap,
                        action_swap_weight=action_swap_weight,
                        action_swap_tau=action_swap_tau,
-                       pred_target=pred_target)
+                       pred_target=pred_target,
+                       jepa_loss=jepa_loss,
+                       smooth_l1_beta=smooth_l1_beta,
+                       done_weight=done_weight)
     if trainer_out is not None:
         # Opt-in diagnostics hook: default None leaves all calls unchanged.
         trainer_out["trainer"] = trainer
     t0 = time.time()
     for step in range(1, steps + 1):
+        if lr_schedule != "constant" or lr_warmup > 0:
+            # Opt-in learning-rate schedule (0-based index like the source
+            # protocol).  Default constant/0 never enters this branch.
+            s = step - 1
+            if lr_warmup > 0 and s < lr_warmup:
+                trainer.opt.lr = lr * (s + 1) / lr_warmup
+            elif lr_schedule == "cosine":
+                progress = (s - lr_warmup) / max(1, steps - lr_warmup)
+                progress = min(1.0, max(0.0, progress))
+                trainer.opt.lr = lr * (
+                    0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * progress)))
+            else:
+                trainer.opt.lr = lr
         d = data_fn(rng)  # fresh data every step: no memorization possible
         seq = None
+        done_t = None
+        has_done = "done" in model.nets
         if rollout_steps > 0:
-            sft, sfa_seq, sfn_seq, sh, px, ax = _sample_seq(
-                d, batch, rollout_steps, rng)
+            if has_done:
+                sft, sfa_seq, sfn_seq, sh, px, ax, done_t = _sample_seq(
+                    d, batch, rollout_steps, rng, return_done=True)
+            else:
+                sft, sfa_seq, sfn_seq, sh, px, ax = _sample_seq(
+                    d, batch, rollout_steps, rng)
             ft, fa, fn = sft, sfa_seq[:, 0], sfn_seq[:, 0]
             seq = (sfa_seq, sfn_seq)
         else:
-            ft, fa, fn, sh, px, ax = _sample(d, batch, rng, eat_frac=0.0)
-        rft, rfa, _, rsh, _, _ = _sample(d, batch, rng, eat_frac=0.5)
+            if has_done:
+                ft, fa, fn, sh, px, ax, done_t = _sample(
+                    d, batch, rng, eat_frac=0.0, return_done=True)
+            else:
+                ft, fa, fn, sh, px, ax = _sample(
+                    d, batch, rng, eat_frac=0.0)
+        if has_done:
+            rft, rfa, _, rsh, _, _, _ = _sample(
+                d, batch, rng, eat_frac=0.5, return_done=True)
+        else:
+            rft, rfa, _, rsh, _, _ = _sample(d, batch, rng, eat_frac=0.5)
         stats = trainer.step(ft, fa, fn, sh, rft, rfa, rsh, px, ax,
-                             aux_weight=aux_weight, seq=seq)
+                             aux_weight=aux_weight, seq=seq, done=done_t)
         if history is not None:
             history.append({"step": step, **stats})
         if log_every and step % log_every == 0:
@@ -1075,7 +1230,7 @@ def _run_training(model, data_fn, steps, batch, seed, log_every, aux_weight,
 
 
 def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
-                 log_every=150, aux_weight=1.0, latent_dim=32,
+                 log_every=150, aux_weight=1.0, latent_dim=None,
                  n_actions=N_ACTIONS, sigreg_weight=0.0, sigreg_m=128,
                  sigreg_seed=0, rollout_steps=0, rollout_weight=1.0,
                  sadl_weight=0.0, sadl_ridge=1e-3, sadl_snr=9.0,
@@ -1088,7 +1243,10 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                  action_aux_stop_grad_z_t=False, pred_action_swap=False,
                  action_swap_weight=0.1, action_swap_tau=1.0,
                  pred_target="ema", action_bias=False, trainer_out=None,
-                 capacity="default"):
+                 capacity="default", lr_warmup=0, lr_schedule="constant",
+                 architecture="mlp", encoder_dim=CNN_ENCODER_DIM,
+                 action_dim=CNN_ACTION_DIM, pred_hidden=CNN_PRED_HIDDEN,
+                 jepa_loss="mse", smooth_l1_beta=1.0, done_weight=0.5):
     """Train a TinyJEPA on fresh episodes from env_fn every step.
 
     env_fn(seed) -> env with .reset(seed), .step(a)->(frame, reward),
@@ -1186,16 +1344,45 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
     the model's H/Z sites automatically; the value head is trained
     separately and is unaffected.
 
+    ``architecture`` selects the model architecture: ``"mlp"`` (default)
+    keeps the original TinyJEPA bitwise unchanged; ``"cnn"`` (opt-in) builds
+    the CNN Action-Conditioned JEPA (conv encoder -> H of width
+    ``encoder_dim`` default 128 -> LayerNorm projector -> Z of width
+    ``latent_dim`` default 128; action-embedding residual predictor with
+    LayerNorm output; reward and done auxiliary heads).  For CNN models the
+    JEPA prediction loss can be ``jepa_loss="mse"`` (default) or
+    ``"smooth_l1"`` (Huber with ``smooth_l1_beta``, default 1.0), applied to
+    both single-step and rollout branches.  The done head is trained with
+    BCE using target weight ``done_weight`` (default 0.5); ``train_on_env``
+    has no terminal markers, so its done targets are all zero (use
+    :func:`train_on_data` with ``valid`` or ``done`` for real terminal
+    supervision).
+
     If ``history`` is a list, one diagnostics dictionary is appended per
     training step.
 
     ``lr``, ``reward_weight``, ``dec_weight`` and ``variance_weight`` expose
     the controlled stress-test knobs used to study representation collapse.
     Their defaults preserve the original tiny-jepa objective.
+
+    ``lr_schedule="constant"`` with ``lr_warmup=0`` (both default) keeps the
+    original constant learning rate bitwise unchanged.  Opt-in values port
+    the snake_world_model world-model recipes: linear warmup over the first
+    ``lr_warmup`` steps (``lr * (step + 1) / lr_warmup``, 0-based step),
+    optionally followed by cosine decay to 5% of ``lr``
+    (``lr_schedule="cosine"``).
     """
+    if architecture not in ARCHITECTURES:
+        raise ValueError(
+            f"architecture must be one of {ARCHITECTURES}, "
+            f"got {architecture!r}")
+    if latent_dim is None:
+        latent_dim = LATENT_DIM if architecture == "mlp" else CNN_LATENT_DIM
     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed,
                      pred_residual=pred_residual, action_bias=action_bias,
-                     capacity=capacity)
+                     capacity=capacity, architecture=architecture,
+                     encoder_dim=encoder_dim, action_dim=action_dim,
+                     pred_hidden=pred_hidden)
 
     def data_fn(rng):
         return _collect_env_episodes(env_fn, 12, ep_len, int(rng.integers(1e9)))
@@ -1223,12 +1410,16 @@ def train_on_env(env_fn, steps=1500, batch=256, ep_len=64, seed=0,
                          pred_action_swap=pred_action_swap,
                          action_swap_weight=action_swap_weight,
                          action_swap_tau=action_swap_tau,
-                         pred_target=pred_target, trainer_out=trainer_out)
+                         pred_target=pred_target, trainer_out=trainer_out,
+                         lr_warmup=lr_warmup, lr_schedule=lr_schedule,
+                         jepa_loss=jepa_loss,
+                         smooth_l1_beta=smooth_l1_beta,
+                         done_weight=done_weight)
 
 
 def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   steps=1500, batch=256, seed=0, log_every=150,
-                  latent_dim=32, n_actions=N_ACTIONS, sigreg_weight=0.0,
+                  latent_dim=None, n_actions=N_ACTIONS, sigreg_weight=0.0,
                   sigreg_m=128, sigreg_seed=0, rollout_steps=0,
                   rollout_weight=1.0, sadl_weight=0.0, sadl_ridge=1e-3,
                   sadl_snr=9.0, sadl_demand_alpha=0.5, sadl_eps=1e-6,
@@ -1240,7 +1431,11 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                   action_aux_site="h_pred", action_aux_stop_grad_z_t=False,
                   pred_action_swap=False, action_swap_weight=0.1,
                   action_swap_tau=1.0, pred_target="ema", action_bias=False,
-                  trainer_out=None, capacity="default", valid=None):
+                  trainer_out=None, capacity="default", valid=None,
+                  lr_warmup=0, lr_schedule="constant", architecture="mlp",
+                  encoder_dim=CNN_ENCODER_DIM, action_dim=CNN_ACTION_DIM,
+                  pred_hidden=CNN_PRED_HIDDEN, jepa_loss="mse",
+                  smooth_l1_beta=1.0, done_weight=0.5, done=None):
     """Train a TinyJEPA on your own recorded trajectories. Shapes documented
     in the module docstring. binary reward is derived as (shaped > 0.5).
 
@@ -1297,10 +1492,38 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
     the online encoder prediction side receive gradients; target-side weights
     receive none.  No parameters/checkpoint keys change; ``trainer_out`` is
     an optional diagnostics hook (default None leaves behaviour unchanged).
+
+    ``architecture`` selects the model architecture: ``"mlp"`` (default)
+    keeps the original TinyJEPA bitwise unchanged; ``"cnn"`` (opt-in) builds
+    the CNN Action-Conditioned JEPA (conv encoder -> H of width
+    ``encoder_dim`` default 128 -> LayerNorm projector -> Z of width
+    ``latent_dim`` default 128; action-embedding residual predictor with
+    LayerNorm output; reward and done auxiliary heads).  For CNN models the
+    JEPA prediction loss can be ``jepa_loss="mse"`` (default) or
+    ``"smooth_l1"`` (Huber with ``smooth_l1_beta``, default 1.0), applied to
+    both single-step and rollout branches.  The done head is trained with
+    BCE using target weight ``done_weight`` (default 0.5) against the
+    terminal-transition markers: pass ``done`` explicitly (float array
+    ``(N, T)``) or let them be derived from ``valid`` (transition ``t`` is
+    terminal when ``valid[:, t] & ~valid[:, t+1]``; the last column is 0).
+    Without either, done targets are all zero.
+
+    ``lr_schedule="constant"`` with ``lr_warmup=0`` (both default) keeps the
+    original constant learning rate bitwise unchanged.  Opt-in values port
+    the snake_world_model world-model recipes: linear warmup over the first
+    ``lr_warmup`` steps (``lr * (step + 1) / lr_warmup``, 0-based step),
+    optionally followed by cosine decay to 5% of ``lr``
+    (``lr_schedule="cosine"``).
     """
     frames = np.asarray(frames, dtype=np.float32)
     actions = np.asarray(actions, dtype=int)
     shaped = np.asarray(shaped, dtype=np.float32)
+    if architecture not in ARCHITECTURES:
+        raise ValueError(
+            f"architecture must be one of {ARCHITECTURES}, "
+            f"got {architecture!r}")
+    if latent_dim is None:
+        latent_dim = LATENT_DIM if architecture == "mlp" else CNN_LATENT_DIM
     N, T1 = frames.shape[0], frames.shape[1]
     if pellet_xy is None:
         pellet_xy = np.zeros((N, T1, 2), dtype=np.float32)
@@ -1319,9 +1542,22 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
         if not valid.any():
             raise ValueError("valid mask has no True transitions")
         d["valid"] = valid
+    if done is not None:
+        done_arr = np.asarray(done, dtype=np.float32)
+        if done_arr.shape != (N, T1 - 1):
+            raise ValueError(
+                f"done target shape {done_arr.shape} != {(N, T1 - 1)}")
+        d["done"] = done_arr
+    elif valid is not None:
+        # Terminal-transition markers implied by the valid mask; the last
+        # column never marks a terminal transition because the episode may
+        # simply continue past the window.
+        d["done"] = _done_from_valid(valid)
     model = TinyJEPA(latent_dim=latent_dim, n_actions=n_actions, seed=seed,
                      pred_residual=pred_residual, action_bias=action_bias,
-                     capacity=capacity)
+                     capacity=capacity, architecture=architecture,
+                     encoder_dim=encoder_dim, action_dim=action_dim,
+                     pred_hidden=pred_hidden)
     return _run_training(model, lambda rng: d, steps, batch, seed,
                          log_every, aux_weight, sigreg_weight=sigreg_weight,
                          sigreg_m=sigreg_m, sigreg_seed=sigreg_seed,
@@ -1344,4 +1580,8 @@ def train_on_data(frames, actions, shaped, pellet_xy=None, agent_xy=None,
                          pred_action_swap=pred_action_swap,
                          action_swap_weight=action_swap_weight,
                          action_swap_tau=action_swap_tau,
-                         pred_target=pred_target, trainer_out=trainer_out)
+                         pred_target=pred_target, trainer_out=trainer_out,
+                         lr_warmup=lr_warmup, lr_schedule=lr_schedule,
+                         jepa_loss=jepa_loss,
+                         smooth_l1_beta=smooth_l1_beta,
+                         done_weight=done_weight)
