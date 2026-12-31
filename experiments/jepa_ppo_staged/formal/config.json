@@ -1,0 +1,88 @@
+{
+  "seeds": [
+    701,
+    702,
+    703,
+    704,
+    705
+  ],
+  "data": {
+    "train_episodes": 128,
+    "train_ep_len": 32,
+    "train_seed": 12345,
+    "greedy_prob": 0.8,
+    "eval_episodes": 32,
+    "eval_ep_len": 32,
+    "eval_seed": 54321,
+    "grid": 8,
+    "n_apples": 5
+  },
+  "jepa": {
+    "steps": 400,
+    "batch": 128,
+    "lr": 0.001,
+    "lr_warmup": 60,
+    "lr_schedule": "cosine",
+    "encoder_dim": 128,
+    "latent_dim": 128,
+    "action_dim": 32,
+    "pred_hidden": 256,
+    "reward_weight": 2.0,
+    "dec_weight": 0.25,
+    "variance_weight": 1.0,
+    "rollout_steps": 0,
+    "sigreg_weight": 0.3,
+    "sigreg_m": 128,
+    "sigreg_seed": 0,
+    "sadl_ridge": 0.001,
+    "sadl_snr": 9.0,
+    "sadl_demand_alpha": 0.5,
+    "sadl_eps": 1e-06,
+    "jepa_loss": "mse",
+    "smooth_l1_beta": 1.0,
+    "done_weight": 0.5,
+    "arms": {
+      "sadl_off": {
+        "sadl_weight": 0.0
+      },
+      "sadl_on": {
+        "sadl_weight": 0.01
+      }
+    },
+    "sadl_weight": 0.01
+  },
+  "ppo": {
+    "steps": 16384,
+    "n_envs": 8,
+    "rollout": 128,
+    "epochs": 2,
+    "minibatch": 128,
+    "lr": 0.0005,
+    "encoder_lr": 0.0001,
+    "gamma": 0.995,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "vf_coef": 0.5,
+    "ent_coef": 0.003,
+    "max_grad": 0.5,
+    "shaping": 0.2,
+    "curriculum": true,
+    "adaptive_curriculum": false,
+    "curriculum_threshold": 0.8,
+    "curriculum_window": 200,
+    "curriculum_min_steps": 24576,
+    "random_layouts": true,
+    "step_penalty": 0.0,
+    "win_bonus": 0.0,
+    "max_steps": 120,
+    "head_hidden": 128,
+    "n_actions": 4,
+    "grid": 8,
+    "n_apples": 5,
+    "layout_ids": null,
+    "eval_every_updates": 2,
+    "eval_episodes": 60,
+    "eval_layouts": null
+  },
+  "eval_pred_samples": 1024
+}
