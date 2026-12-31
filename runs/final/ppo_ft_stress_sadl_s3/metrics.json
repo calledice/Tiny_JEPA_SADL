@@ -1,0 +1,41 @@
+{
+  "config": {
+    "out": "runs/final/ppo_ft_stress_sadl_s3",
+    "name": "ppo_ft_stress_sadl_s3",
+    "seed": 3,
+    "steps": 245760,
+    "n_envs": 32,
+    "rollout": 256,
+    "epochs": 4,
+    "minibatch": 256,
+    "lr": 0.0005,
+    "encoder_lr": 0.0001,
+    "gamma": 0.995,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "vf_coef": 0.5,
+    "ent_coef": 0.003,
+    "max_grad": 0.5,
+    "shaping": 0.2,
+    "curriculum": true,
+    "random_layouts": true,
+    "max_steps": 120,
+    "train_layouts": "0,1,2,3,4,5,6,7",
+    "eval_layouts": "90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119",
+    "eval_every_updates": 4,
+    "eval_episodes": 120,
+    "wm_checkpoint": "runs/final/wm_stress_sadl_s3/final.pt",
+    "freeze_encoder": false,
+    "threads": 5
+  },
+  "final": {
+    "win_rate": 0.3,
+    "apples_eaten": 2.066666666666667,
+    "return": 1.7150000000000005,
+    "length": 44.43333333333333,
+    "global_step": 245760,
+    "wall_time": 1073.6038677692413
+  },
+  "best_win": 0.3,
+  "wall_time_sec": 1074.0004661083221
+}

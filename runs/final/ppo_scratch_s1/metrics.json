@@ -1,0 +1,41 @@
+{
+  "config": {
+    "out": "runs/final/ppo_scratch_s1",
+    "name": "ppo_scratch_s1",
+    "seed": 1,
+    "steps": 245760,
+    "n_envs": 32,
+    "rollout": 256,
+    "epochs": 4,
+    "minibatch": 256,
+    "lr": 0.0005,
+    "encoder_lr": null,
+    "gamma": 0.995,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "vf_coef": 0.5,
+    "ent_coef": 0.003,
+    "max_grad": 0.5,
+    "shaping": 0.2,
+    "curriculum": true,
+    "random_layouts": true,
+    "max_steps": 120,
+    "train_layouts": "0,1,2,3,4,5,6,7",
+    "eval_layouts": "8,9",
+    "eval_every_updates": 4,
+    "eval_episodes": 120,
+    "wm_checkpoint": "",
+    "freeze_encoder": false,
+    "threads": 5
+  },
+  "final": {
+    "win_rate": 1.0,
+    "apples_eaten": 4.0,
+    "return": 5.740000000000001,
+    "length": 30.0,
+    "global_step": 245760,
+    "wall_time": 1028.3874938488007
+  },
+  "best_win": 1.0,
+  "wall_time_sec": 1028.599288225174
+}

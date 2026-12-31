@@ -1,0 +1,429 @@
+{
+  "train": [
+    {
+      "update": 0,
+      "global_step": 8192,
+      "pg_loss": -0.014034839245141484,
+      "v_loss": 0.5729483398608863,
+      "entropy": 1.3772354749962687,
+      "clip_frac": 0.139007568359375,
+      "train_win_rate": 0.1088929219600726,
+      "episodes": 551,
+      "wall_time": 17.99259066581726
+    },
+    {
+      "update": 1,
+      "global_step": 16384,
+      "pg_loss": -0.01948242545768153,
+      "v_loss": 0.7656822577118874,
+      "entropy": 1.3483399851247668,
+      "clip_frac": 0.19354248046875,
+      "train_win_rate": 0.1527331189710611,
+      "episodes": 622,
+      "wall_time": 33.38327646255493
+    },
+    {
+      "update": 2,
+      "global_step": 24576,
+      "pg_loss": -0.018322717005503364,
+      "v_loss": 0.8653008150868118,
+      "entropy": 1.2984919911250472,
+      "clip_frac": 0.183929443359375,
+      "train_win_rate": 0.20134228187919462,
+      "episodes": 596,
+      "wall_time": 48.182650566101074
+    },
+    {
+      "update": 3,
+      "global_step": 32768,
+      "pg_loss": -0.015875692377449013,
+      "v_loss": 0.9432309870608151,
+      "entropy": 1.2444454431533813,
+      "clip_frac": 0.172607421875,
+      "train_win_rate": 0.23162939297124602,
+      "episodes": 626,
+      "wall_time": 62.59317588806152
+    },
+    {
+      "update": 4,
+      "global_step": 40960,
+      "pg_loss": -0.017203359191626078,
+      "v_loss": 1.088282123208046,
+      "entropy": 1.1767289945855737,
+      "clip_frac": 0.16033935546875,
+      "train_win_rate": 0.29623567921440264,
+      "episodes": 611,
+      "wall_time": 83.58897376060486
+    },
+    {
+      "update": 5,
+      "global_step": 49152,
+      "pg_loss": -0.01452962405528524,
+      "v_loss": 1.1892287181690335,
+      "entropy": 1.1175278089940548,
+      "clip_frac": 0.11810302734375,
+      "train_win_rate": 0.340393343419062,
+      "episodes": 661,
+      "wall_time": 99.2929859161377
+    },
+    {
+      "update": 6,
+      "global_step": 57344,
+      "pg_loss": -0.010543522752413992,
+      "v_loss": 0.7031657211482525,
+      "entropy": 1.1215370958670974,
+      "clip_frac": 0.087066650390625,
+      "train_win_rate": 0.13246268656716417,
+      "episodes": 536,
+      "wall_time": 114.08826470375061
+    },
+    {
+      "update": 7,
+      "global_step": 65536,
+      "pg_loss": -0.009053693785972428,
+      "v_loss": 0.6147140548564494,
+      "entropy": 1.0886142374947667,
+      "clip_frac": 0.082366943359375,
+      "train_win_rate": 0.11742424242424243,
+      "episodes": 528,
+      "wall_time": 128.39394450187683
+    },
+    {
+      "update": 8,
+      "global_step": 73728,
+      "pg_loss": -0.008583636830735486,
+      "v_loss": 0.6348058653529733,
+      "entropy": 1.0710276942700148,
+      "clip_frac": 0.077728271484375,
+      "train_win_rate": 0.11764705882352941,
+      "episodes": 527,
+      "wall_time": 148.08443570137024
+    },
+    {
+      "update": 9,
+      "global_step": 81920,
+      "pg_loss": -0.007584563738419092,
+      "v_loss": 0.614594214130193,
+      "entropy": 1.0534076099283993,
+      "clip_frac": 0.06719970703125,
+      "train_win_rate": 0.13883299798792756,
+      "episodes": 497,
+      "wall_time": 163.08542728424072
+    },
+    {
+      "update": 10,
+      "global_step": 90112,
+      "pg_loss": -0.008921221164200688,
+      "v_loss": 0.6675590896047652,
+      "entropy": 1.029207643121481,
+      "clip_frac": 0.0748291015625,
+      "train_win_rate": 0.13059701492537312,
+      "episodes": 536,
+      "wall_time": 178.7831995487213
+    },
+    {
+      "update": 11,
+      "global_step": 98304,
+      "pg_loss": -0.008346897997398628,
+      "v_loss": 0.7111561545170844,
+      "entropy": 1.014722301159054,
+      "clip_frac": 0.07794189453125,
+      "train_win_rate": 0.15682281059063136,
+      "episodes": 491,
+      "wall_time": 193.58625888824463
+    },
+    {
+      "update": 12,
+      "global_step": 106496,
+      "pg_loss": -0.009740316341776634,
+      "v_loss": 0.39526634104549885,
+      "entropy": 1.0519257271662354,
+      "clip_frac": 0.08563232421875,
+      "train_win_rate": 0.05066079295154185,
+      "episodes": 454,
+      "wall_time": 213.68534588813782
+    },
+    {
+      "update": 13,
+      "global_step": 114688,
+      "pg_loss": -0.009583976192516275,
+      "v_loss": 0.3322423060890287,
+      "entropy": 1.039079176262021,
+      "clip_frac": 0.077239990234375,
+      "train_win_rate": 0.03879310344827586,
+      "episodes": 464,
+      "wall_time": 228.0940945148468
+    },
+    {
+      "update": 14,
+      "global_step": 122880,
+      "pg_loss": -0.008437607510131784,
+      "v_loss": 0.4262353095691651,
+      "entropy": 1.0310150859877467,
+      "clip_frac": 0.07135009765625,
+      "train_win_rate": 0.06540084388185655,
+      "episodes": 474,
+      "wall_time": 242.99153566360474
+    },
+    {
+      "update": 15,
+      "global_step": 131072,
+      "pg_loss": -0.010462156960784341,
+      "v_loss": 0.41272199316881597,
+      "entropy": 1.0236930139362812,
+      "clip_frac": 0.080413818359375,
+      "train_win_rate": 0.05021834061135371,
+      "episodes": 458,
+      "wall_time": 257.3850028514862
+    },
+    {
+      "update": 16,
+      "global_step": 139264,
+      "pg_loss": -0.009829268117755419,
+      "v_loss": 0.4305736601818353,
+      "entropy": 1.0256843152455986,
+      "clip_frac": 0.081085205078125,
+      "train_win_rate": 0.07555555555555556,
+      "episodes": 450,
+      "wall_time": 276.98916387557983
+    },
+    {
+      "update": 17,
+      "global_step": 147456,
+      "pg_loss": -0.009347795537905768,
+      "v_loss": 0.27352990966755897,
+      "entropy": 1.0370568009093404,
+      "clip_frac": 0.0703125,
+      "train_win_rate": 0.020785219399538105,
+      "episodes": 433,
+      "wall_time": 291.58460569381714
+    },
+    {
+      "update": 18,
+      "global_step": 155648,
+      "pg_loss": -0.011575554495721008,
+      "v_loss": 0.24552360782399774,
+      "entropy": 1.0377230113372207,
+      "clip_frac": 0.097503662109375,
+      "train_win_rate": 0.020785219399538105,
+      "episodes": 433,
+      "wall_time": 306.4846498966217
+    },
+    {
+      "update": 19,
+      "global_step": 163840,
+      "pg_loss": -0.009997436096455203,
+      "v_loss": 0.30193300475366414,
+      "entropy": 1.0355602549389005,
+      "clip_frac": 0.081817626953125,
+      "train_win_rate": 0.031746031746031744,
+      "episodes": 441,
+      "wall_time": 321.68622374534607
+    },
+    {
+      "update": 20,
+      "global_step": 172032,
+      "pg_loss": -0.010826319979969412,
+      "v_loss": 0.21531887783203274,
+      "entropy": 1.0392789542675018,
+      "clip_frac": 0.09368896484375,
+      "train_win_rate": 0.009389671361502348,
+      "episodes": 426,
+      "wall_time": 347.48280668258667
+    },
+    {
+      "update": 21,
+      "global_step": 180224,
+      "pg_loss": -0.0096440216548217,
+      "v_loss": 0.2161595559446141,
+      "entropy": 1.0247760652564466,
+      "clip_frac": 0.089935302734375,
+      "train_win_rate": 0.016355140186915886,
+      "episodes": 428,
+      "wall_time": 362.8883605003357
+    },
+    {
+      "update": 22,
+      "global_step": 188416,
+      "pg_loss": -0.011386441034119343,
+      "v_loss": 0.2530856616795063,
+      "entropy": 1.0221111215651035,
+      "clip_frac": 0.08721923828125,
+      "train_win_rate": 0.026634382566585957,
+      "episodes": 413,
+      "wall_time": 377.09517073631287
+    },
+    {
+      "update": 23,
+      "global_step": 196608,
+      "pg_loss": -0.010026678595750127,
+      "v_loss": 0.24362653773277998,
+      "entropy": 1.0190252531319857,
+      "clip_frac": 0.083221435546875,
+      "train_win_rate": 0.024390243902439025,
+      "episodes": 410,
+      "wall_time": 391.38741850852966
+    },
+    {
+      "update": 24,
+      "global_step": 204800,
+      "pg_loss": -0.010181160090724006,
+      "v_loss": 0.23385629255790263,
+      "entropy": 1.023309079464525,
+      "clip_frac": 0.0880126953125,
+      "train_win_rate": 0.016867469879518072,
+      "episodes": 415,
+      "wall_time": 416.68889236450195
+    },
+    {
+      "update": 25,
+      "global_step": 212992,
+      "pg_loss": -0.009714029863971518,
+      "v_loss": 0.3024484576890245,
+      "entropy": 1.0081598605029285,
+      "clip_frac": 0.081787109375,
+      "train_win_rate": 0.030805687203791468,
+      "episodes": 422,
+      "wall_time": 430.29074597358704
+    },
+    {
+      "update": 26,
+      "global_step": 221184,
+      "pg_loss": -0.009964558425053838,
+      "v_loss": 0.22632932651322335,
+      "entropy": 1.0158378081396222,
+      "clip_frac": 0.08551025390625,
+      "train_win_rate": 0.02077922077922078,
+      "episodes": 385,
+      "wall_time": 444.38811016082764
+    },
+    {
+      "update": 27,
+      "global_step": 229376,
+      "pg_loss": -0.009613617821742082,
+      "v_loss": 0.22579475585371256,
+      "entropy": 0.9961032010614872,
+      "clip_frac": 0.074676513671875,
+      "train_win_rate": 0.017587939698492462,
+      "episodes": 398,
+      "wall_time": 457.28910088539124
+    },
+    {
+      "update": 28,
+      "global_step": 237568,
+      "pg_loss": -0.010692299067159183,
+      "v_loss": 0.2495816950686276,
+      "entropy": 1.002412292174995,
+      "clip_frac": 0.08770751953125,
+      "train_win_rate": 0.026246719160104987,
+      "episodes": 381,
+      "wall_time": 481.3846502304077
+    },
+    {
+      "update": 29,
+      "global_step": 245760,
+      "pg_loss": -0.01068454842970823,
+      "v_loss": 0.26316905568819493,
+      "entropy": 1.0042166486382484,
+      "clip_frac": 0.09234619140625,
+      "train_win_rate": 0.022058823529411766,
+      "episodes": 408,
+      "wall_time": 490.7955026626587
+    }
+  ],
+  "eval": [
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 0.0,
+      "return": -1.09,
+      "length": 10.0,
+      "global_step": 32768,
+      "wall_time": 68.99351143836975
+    },
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 0.5,
+      "return": -0.5650000000000001,
+      "length": 8.0,
+      "global_step": 65536,
+      "wall_time": 133.58571863174438
+    },
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 0.5,
+      "return": -0.5750000000000001,
+      "length": 9.0,
+      "global_step": 98304,
+      "wall_time": 199.08495020866394
+    },
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 0.5,
+      "return": -0.5700000000000001,
+      "length": 8.5,
+      "global_step": 131072,
+      "wall_time": 262.28895378112793
+    },
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 1.0,
+      "return": -0.15500000000000025,
+      "length": 17.5,
+      "global_step": 163840,
+      "wall_time": 332.7858157157898
+    },
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 0.0,
+      "return": -1.1699999999999997,
+      "length": 18.0,
+      "global_step": 196608,
+      "wall_time": 401.79247212409973
+    },
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 0.0,
+      "return": -1.175,
+      "length": 18.5,
+      "global_step": 229376,
+      "wall_time": 468.58930492401123
+    },
+    {
+      "win_rate": 0.0,
+      "apples_eaten": 0.5,
+      "return": -0.5899999999999999,
+      "length": 10.5,
+      "global_step": 245760,
+      "wall_time": 496.2962501049042
+    }
+  ],
+  "config": {
+    "out": "runs/final/ppo_frozen_std_sadl_s1",
+    "name": "ppo_frozen_std_sadl_s1",
+    "seed": 1,
+    "steps": 245760,
+    "n_envs": 32,
+    "rollout": 256,
+    "epochs": 4,
+    "minibatch": 256,
+    "lr": 0.0005,
+    "encoder_lr": null,
+    "gamma": 0.995,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "vf_coef": 0.5,
+    "ent_coef": 0.003,
+    "max_grad": 0.5,
+    "shaping": 0.2,
+    "curriculum": true,
+    "random_layouts": true,
+    "max_steps": 120,
+    "train_layouts": "0,1,2,3,4,5,6,7",
+    "eval_layouts": "8,9",
+    "eval_every_updates": 4,
+    "eval_episodes": 120,
+    "wm_checkpoint": "runs/final/wm_std_sadl_s1/final.pt",
+    "freeze_encoder": true,
+    "threads": 5
+  }
+}

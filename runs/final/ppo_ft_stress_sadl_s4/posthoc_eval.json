@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs/final/ppo_ft_stress_sadl_s4/final.pt",
+  "deterministic": {
+    "win_rate": 0.3333333333333333,
+    "apples_eaten": 2.2333333333333334,
+    "return": 2.0413333333333346,
+    "length": 45.2,
+    "n_episodes": 60
+  },
+  "stochastic": {
+    "win_rate": 0.38333333333333336,
+    "apples_eaten": 2.3666666666666667,
+    "return": 2.2421666666666678,
+    "length": 32.083333333333336,
+    "n_episodes": 60
+  }
+}

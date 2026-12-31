@@ -190,7 +190,7 @@ SADL 的核心主张是：projector 端看起来被 SIGReg 约束住，并不代
 
 ## 7. 复现
 
-从仓库根目录运行；先按 README 的 “Reproduce” 第 1 步重建 `data/*.npz`。
+从仓库根目录运行；先按 README 的 6.2 节重建 `data/*.npz`。
 
 ```bash
 python -m pip install -r requirements.txt
@@ -210,6 +210,8 @@ python src/make_demo.py \
 ```
 
 环境：Python 3.12，PyTorch 2.16 CPU，32 核 CPU，无 GPU。所有随机种子在脚本中显式设置；最终结果为 5 seeds。
+
+本分支已提交 20 个 world model 与 45 个 PPO 的逐 seed `metrics.json`、`analysis.json` / `posthoc_eval.json` 与 `history.json`，可直接重算汇总表和主要图表；证据说明与不纳入 Git 的原始产物见 [`runs/final/README.md`](runs/final/README.md)。
 
 ## 8. 参考
 

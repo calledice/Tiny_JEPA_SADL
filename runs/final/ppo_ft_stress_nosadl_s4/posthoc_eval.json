@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs/final/ppo_ft_stress_nosadl_s4/final.pt",
+  "deterministic": {
+    "win_rate": 0.0,
+    "apples_eaten": 1.1,
+    "return": -0.046000000000000305,
+    "length": 43.1,
+    "n_episodes": 60
+  },
+  "stochastic": {
+    "win_rate": 0.1,
+    "apples_eaten": 1.6833333333333333,
+    "return": 0.7085000000000005,
+    "length": 31.716666666666665,
+    "n_episodes": 60
+  }
+}

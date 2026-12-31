@@ -166,7 +166,9 @@ def main():
         "fine_tune_stress_sadl_minus_nosadl": paired_ppo("ppo_ft_stress_sadl", "ppo_ft_stress_nosadl"),
     }
     out = {"world_model": wm, "ppo": ppo, "paired_ppo_deltas": paired}
-    (RUNS / "results_summary.json").write_text(json.dumps(out, indent=2))
+    (RUNS / "results_summary.json").write_text(
+        json.dumps(out, indent=2), encoding="utf-8", newline="\n"
+    )
 
     lines = []
     n_wm = max((r["n"] for r in wm), default=0)
@@ -203,7 +205,7 @@ def main():
                 f"(n={d['n']}; per-seed {[round(x*100,1) for x in d['deltas']]})"
             )
     text = "\n".join(lines) + "\n"
-    (RUNS / "results_tables.md").write_text(text)
+    (RUNS / "results_tables.md").write_text(text, encoding="utf-8", newline="\n")
     print(text)
 
 

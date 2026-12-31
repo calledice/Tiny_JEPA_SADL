@@ -25,4 +25,3 @@
 
 - `fine_tune_standard_sadl_minus_nosadl`: -19.3 ± 19.2 percentage points (n=5; per-seed [-23.3, -20.0, 13.3, -33.3, -33.3])
 - `fine_tune_stress_sadl_minus_nosadl`: +14.0 ± 16.4 percentage points (n=5; per-seed [6.7, 20.0, 20.0, -10.0, 33.3])
-

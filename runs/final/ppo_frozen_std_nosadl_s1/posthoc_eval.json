@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs/final/ppo_frozen_std_nosadl_s1/final.pt",
+  "deterministic": {
+    "win_rate": 0.0,
+    "apples_eaten": 0.36666666666666664,
+    "return": -0.7193333333333333,
+    "length": 13.266666666666667,
+    "n_episodes": 60
+  },
+  "stochastic": {
+    "win_rate": 0.0,
+    "apples_eaten": 0.7833333333333333,
+    "return": -0.3988333333333333,
+    "length": 20.0,
+    "n_episodes": 60
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "config": {
+    "out": "runs/final/ppo_frozen_std_nosadl_s2",
+    "name": "ppo_frozen_std_nosadl_s2",
+    "seed": 2,
+    "steps": 245760,
+    "n_envs": 32,
+    "rollout": 256,
+    "epochs": 4,
+    "minibatch": 256,
+    "lr": 0.0005,
+    "encoder_lr": null,
+    "gamma": 0.995,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "vf_coef": 0.5,
+    "ent_coef": 0.003,
+    "max_grad": 0.5,
+    "shaping": 0.2,
+    "curriculum": true,
+    "random_layouts": true,
+    "max_steps": 120,
+    "train_layouts": "0,1,2,3,4,5,6,7",
+    "eval_layouts": "90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119",
+    "eval_every_updates": 4,
+    "eval_episodes": 120,
+    "wm_checkpoint": "runs/final/wm_std_nosadl_s2/final.pt",
+    "freeze_encoder": true,
+    "threads": 5
+  },
+  "final": {
+    "win_rate": 0.0,
+    "apples_eaten": 0.4,
+    "return": -0.6783333333333333,
+    "length": 12.533333333333333,
+    "global_step": 245760,
+    "wall_time": 505.5780076980591
+  },
+  "best_win": 0.0,
+  "wall_time_sec": 505.6973617076874
+}

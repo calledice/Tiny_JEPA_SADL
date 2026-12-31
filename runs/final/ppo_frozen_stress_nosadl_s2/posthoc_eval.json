@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs/final/ppo_frozen_stress_nosadl_s2/final.pt",
+  "deterministic": {
+    "win_rate": 0.0,
+    "apples_eaten": 0.23333333333333334,
+    "return": -0.821,
+    "length": 6.666666666666667,
+    "n_episodes": 60
+  },
+  "stochastic": {
+    "win_rate": 0.0,
+    "apples_eaten": 0.5166666666666667,
+    "return": -0.6073333333333334,
+    "length": 13.916666666666666,
+    "n_episodes": 60
+  }
+}

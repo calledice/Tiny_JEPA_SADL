@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs/final/ppo_ft_std_sadl_s0/final.pt",
+  "deterministic": {
+    "win_rate": 0.7,
+    "apples_eaten": 3.1333333333333333,
+    "return": 3.9826666666666686,
+    "length": 38.4,
+    "n_episodes": 60
+  },
+  "stochastic": {
+    "win_rate": 0.4,
+    "apples_eaten": 2.7,
+    "return": 2.6505000000000005,
+    "length": 28.25,
+    "n_episodes": 60
+  }
+}

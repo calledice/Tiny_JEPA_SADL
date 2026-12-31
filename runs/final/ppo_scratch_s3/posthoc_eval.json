@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs/final/ppo_scratch_s3/final.pt",
+  "deterministic": {
+    "win_rate": 0.6,
+    "apples_eaten": 2.966666666666667,
+    "return": 3.5133333333333345,
+    "length": 41.9,
+    "n_episodes": 60
+  },
+  "stochastic": {
+    "win_rate": 0.4666666666666667,
+    "apples_eaten": 2.9,
+    "return": 2.983500000000001,
+    "length": 36.733333333333334,
+    "n_episodes": 60
+  }
+}

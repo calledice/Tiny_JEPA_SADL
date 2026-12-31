@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs/final/ppo_frozen_stress_sadl_s2/final.pt",
+  "deterministic": {
+    "win_rate": 0.03333333333333333,
+    "apples_eaten": 0.6333333333333333,
+    "return": -0.38333333333333336,
+    "length": 29.766666666666666,
+    "n_episodes": 60
+  },
+  "stochastic": {
+    "win_rate": 0.06666666666666667,
+    "apples_eaten": 1.35,
+    "return": 0.2676666666666672,
+    "length": 33.81666666666667,
+    "n_episodes": 60
+  }
+}
