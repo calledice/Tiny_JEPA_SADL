@@ -1,0 +1,44 @@
+{
+  "project": "snake_world_model_sadl",
+  "date": "2026-12-30",
+  "sadl_reference": {
+    "repository": "https://github.com/zju3dv/SADL",
+    "commit": "193a50621ddfc47a5a5f07c5a93c700b2b22fefc",
+    "mode": "reference_excitation_free_energy",
+    "hyperparameters": {
+      "sigreg_weight": 0.015,
+      "sadl_weight": 0.01,
+      "ridge": 0.001,
+      "snr": 9.0,
+      "demand_alpha": 0.5
+    }
+  },
+  "environment": {
+    "grid_size": 10,
+    "n_apples": 4,
+    "max_steps": 120,
+    "apple_respawn": false,
+    "success": "all apples eaten",
+    "observation_channels": 7
+  },
+  "software": {
+    "python": "3.12.3",
+    "torch": "2.16.0+cpu",
+    "numpy": "2.5.5",
+    "device": "CPU",
+    "cpu_cores": 32
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "data": {
+    "train_transitions": 220003,
+    "train_episodes": 5437,
+    "train_layouts": "random fixed set per episode",
+    "eval_layouts": "fixed held-out indices 90..119"
+  }
+}

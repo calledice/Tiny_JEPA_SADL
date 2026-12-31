@@ -1,0 +1,15 @@
+{
+  "seed": 4,
+  "n_transitions": 220003,
+  "n_episodes": 5437,
+  "layout_ids": [
+    0
+  ],
+  "epsilon": 0.25,
+  "random_episode_prob": 0.15,
+  "max_steps": 120,
+  "win_rate": 0.863343755747655,
+  "mean_return": 5.082278830237264,
+  "mean_length": 40.4640426705904,
+  "wall_time_sec": 55.63655424118042
+}
