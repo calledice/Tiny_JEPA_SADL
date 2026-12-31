@@ -1,8 +1,8 @@
 # 基于贪吃蛇的 JEPA World Model 与 SADL 作用验证
 
-**日期**：2026-12-30  
-**代码**：`/home/scientist/project2138094887666892801/ResearchSpace/snake_world_model/`  
-**SADL 参考**：https://github.com/zju3dv/SADL（本实验使用 commit `193a50621ddfc47a5a5f07c5a93c700b2b22fefc`）
+- **日期**：2026-12-30
+- **代码**：本分支根目录（原实验目录：`snake_world_model/`）
+- **SADL 参考**：https://github.com/zju3dv/SADL（本实验使用 commit `193a50621ddfc47a5a5f07c5a93c700b2b22fefc`）
 
 ## 摘要
 
@@ -114,7 +114,7 @@ L_SADL = [log(q_tgt + eps) - log(k + eps)]_+^2
 
 ### 4.1 实现一致性
 
-`tests/test_invariants.py` 在 `B=8,T=9,D=64` 的随机张量上，把本地 `SADLRegularizer` 与上游 `CanonicalCapacityMatching(mode='reference_excitation_free_energy')` 逐项比较。关闭 batch 尺度校准后，`loss`、SIGReg、input capacity、canonical capacity、min-cut、target、bridge 的差均为 0（在 active-bridge 例子上 bridge=37.99，双方完全一致）。这说明本项目的 SADL 容量项与桥接项不是“近似实现”。
+`tests/test_invariants.py` 在 `B=8,T=9,D=64` 的随机张量上，把本地 `SADLRegularizer` 与上游 `CanonicalCapacityMatching(mode='reference_excitation_free_energy')` 逐项比较。关闭 batch 尺度校准后，`loss`、SIGReg、input capacity、min-cut、target、bridge 的差均为 0（在 active-bridge 例子上 bridge=37.99，双方完全一致）；canonical capacity 的差约为 `6×10⁻⁶`，在测试容差内。这说明本项目的 SADL 容量项与桥接项不是“近似实现”。
 
 ### 4.2 World model（留出布局，5 seeds）
 
@@ -165,7 +165,7 @@ stress 的配对效应方向更一致（4/5 为正），standard 的配对效应
 ### 4.4 主要观察
 
 1. **SADL 确实在表征层面起作用。** stress 协议下，SADL 把 encoder 的 input capacity 从 0.008 提到 0.167（约 21 倍），有效秩从 6.5 提到 9.9（约 +52%）；standard 协议下 input capacity 从 0.030 提到 0.373（约 12 倍）。这与 SADL“补足 encoder 供给”的机制一致。
-2. **SADL 不是没有代价。** 两个协议下，SADL 的 latent prediction MSE 和 10 步 rollout MSE 都变差（standard：0.077→0.096、0.293→0.407；stress：0.097→0.126、0.314→0.458）。在本玩具任务里，更高的 excitation/capacity 没有转化为更准确的 latent dynamics。
+2. **SADL 不是没有代价。** 两个协议下，SADL 的 latent prediction MSE 和 10 步 rollout MSE 都变差（standard：0.076→0.095、0.292→0.407；stress：0.110→0.125、0.335→0.472）。在本玩具任务里，更高的 excitation/capacity 没有转化为更准确的 latent dynamics。
 3. **冻结 encoder 不足以控制。** 所有 frozen 变体在留出布局上接近 0%。即使 SADL 提升了秩与容量，冻结的 `h` 仍不足以让一个小 PPO actor 学会吃苹果。这说明“表征不坍缩”不等于“表征对控制充分”。
 4. **允许微调时，world model 预训练有提示性收益。** Fine-tune standard no SADL 的均值成功率为 76.7%，高于 scratch 的 68.0%；训练到 50% 训练胜率的平均步数为 93.4k vs 142.0k。由于只有 5 个 seed 且成功率 SD 较大（10.5 vs 11.0），最终成功率差异只能作为提示性证据；样本效率差异相对更清楚。总体看，world model 预训练主要提供的是更好的初始化，而不是必须冻结使用的特征。
 5. **SADL 的收益集中在坍缩区间。** stress + fine-tune 时，SADL 把成功率从 13.3% 提到 27.3%（约 2.1 倍）；但在健康的 standard 区间，SADL 反而从 76.7% 降到 57.3%。因此，在本实验里 SADL 更像“坍缩修复器”，而不是“任何设置下都提升最终控制的通用增益”。
@@ -183,22 +183,29 @@ SADL 的核心主张是：projector 端看起来被 SIGReg 约束住，并不代
 ## 6. 局限
 
 - 这是 10×10 的小型 CPU 实验，不是 SADL 论文的 ViT/LeWM/INTACT 大规模复现；不能据此推断在 ImageNet 或高维控制任务上的效应量。
-- 只有 3 个训练 seed；成功率还有 60 局/seed 的采样噪声，因此报告的是描述性 mean ± SD，不做强显著性声明。
+- 只有 5 个训练 seed；成功率还有 60 局/seed 的采样噪声，因此报告的是描述性 mean ± SD，不做强显著性声明。
 - world model 的 encoder 是小型 CNN，SADL 的 batch/尺度校准是为小 batch 做的工程适配；虽然容量项与上游逐项一致，但整体训练动力学不等同于论文设置。
 - PPO 的 shaping 与课程是训练技巧，评测本身不使用 shaping；它们会影响绝对成功率，但所有 PPO 变体共享同一套技巧。
 - “冻结 encoder”实验测的是表征本身是否足以支撑控制；它不等价于“world model 没有用”，因为允许微调时预训练表征仍可提供初始化。
 
 ## 7. 复现
 
+从仓库根目录运行；先按 README 的 “Reproduce” 第 1 步重建 `data/*.npz`。
+
 ```bash
-cd /home/scientist/project2138094887666892801/ResearchSpace/snake_world_model
-/home/scientist/.venv/bin/python tests/test_invariants.py
-bash run_final_wm.sh
-bash run_final_ppo.sh
-/home/scientist/.venv/bin/python src/summarize.py
-/home/scientist/.venv/bin/python src/plot_results.py
-/home/scientist/.venv/bin/python src/make_demo.py \
-  --checkpoint runs/final/ppo_ft_std_sadl_s0/best.pt \
+python -m pip install -r requirements.txt
+python tests/test_invariants.py
+SEEDS="0 1 2 3 4" bash run_final_wm.sh
+SEEDS="0 1 2 3 4" bash run_final_ppo.sh
+
+for d in runs/final/ppo_*_s*; do
+  python src/evaluate_policy.py --checkpoint "$d/final.pt" \
+    --out "$d/posthoc_eval.json" --episodes 60 --seed 123
+done
+python src/summarize.py
+python src/plot_results.py
+python src/make_demo.py \
+  --checkpoint runs/final/ppo_ft_std_nosadl_s0/final.pt \
   --out figures/snake_demo.gif
 ```
 

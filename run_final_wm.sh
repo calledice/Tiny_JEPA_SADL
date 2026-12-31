@@ -2,17 +2,18 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
+PYTHON=${PYTHON:-python}
 mkdir -p runs/final logs/final
 MAX_JOBS=${MAX_JOBS:-6}
 ANALYSIS_JOBS=${ANALYSIS_JOBS:-2}
 WM_THREADS=${WM_THREADS:-5}
-SEEDS=${SEEDS:-"0 1 2"}
+SEEDS=${SEEDS:-"0 1 2 3 4"}
 
 launch() {
   local name="$1"; shift
   local log="$ROOT/logs/final/${name}.log"
   echo "[launch] $name"
-  TORCH_THREADS=${WM_THREADS} /home/scientist/.venv/bin/python src/train_world_model.py "$@" > "$log" 2>&1 &
+  TORCH_THREADS=${WM_THREADS} "${PYTHON}" src/train_world_model.py "$@" > "$log" 2>&1 &
   while [ "$(jobs -rp | wc -l)" -ge "$MAX_JOBS" ]; do wait -n; done
 }
 
@@ -39,7 +40,7 @@ echo "[done] world models"
 
 for d in runs/final/wm_*_s*; do
   name=$(basename "$d")
-  /home/scientist/.venv/bin/python src/analyze_wm.py \
+  "${PYTHON}" src/analyze_wm.py \
     --checkpoint "$d/final.pt" --data data/eval.npz \
     --out "$d/analysis.json" --seed 0 > "logs/final/analyze_${name}.log" 2>&1 &
   while [ "$(jobs -rp | wc -l)" -ge "$ANALYSIS_JOBS" ]; do wait -n; done

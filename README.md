@@ -56,7 +56,7 @@ q_tgt = sqrt(q * c_z)
 L_SADL = [log(q_tgt + eps) - log(k + eps)]_+^2
 ```
 
-Default upstream hyperparameters: `λ_SIG=0.015`, `λ_SADL=0.01`, `ridge=1e-3`, `snr=9`, `demand_alpha=0.5`. Because upstream SIGReg scales with the batch of windows and assumes a global batch of 256, the SIGReg term is normalized by `256/B` for the small-batch CPU runs. The reference comparison test disables this normalization and then matches upstream exactly.
+Default upstream hyperparameters: `λ_SIG=0.015`, `λ_SADL=0.01`, `ridge=1e-3`, `snr=9`, `demand_alpha=0.5`. Because upstream SIGReg scales with the batch of windows and assumes a global batch of 256, the SIGReg term is multiplied by `256/B` for the small-batch CPU runs. The reference comparison test disables this scaling and then matches the upstream loss and bridge terms exactly.
 
 ---
 
